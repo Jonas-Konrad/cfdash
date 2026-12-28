@@ -1,0 +1,7 @@
+"Connect ${applicationName}" = "Verbinde ${applicationName}";
+"Start ${applicationName}" = "Starte ${applicationName}";
+"Next page in ${applicationName}" = "Nächste Ansicht in ${applicationName}";
+"${applicationName} next" = "${applicationName} weiter";
+"Show ${page} in ${applicationName}" = "Zeige ${page} in ${applicationName}";
+"Navigate with ${applicationName}" = "Navigiere mit ${applicationName}";
+"Stop navigation in ${applicationName}" = "Navigation in ${applicationName} beenden";

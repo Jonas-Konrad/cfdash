@@ -1,0 +1,9 @@
+// Set your own unique ID and team in Local.xcconfig, see README.
+CFDASH_BUNDLE_ID = org.example.cfdash
+CFDASH_BIKE_NAME = CFMOTO
+DEVELOPMENT_TEAM =
+CFDASH_APP_ENTITLEMENTS = App.entitlements
+// With a paid developer account, also set this in Local.xcconfig (the app then joins the Wi-Fi by itself):
+//   SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) HOTSPOT
+//   CFDASH_APP_ENTITLEMENTS = Hotspot.entitlements
+#include? "Local.xcconfig"

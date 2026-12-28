@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "CFDash liest mit der Kamera den QR-Code am Display des Motorrads.";
+"NSLocalNetworkUsageDescription" = "CFDash sendet das Bild über das WLAN des Motorrads an dessen Display.";
+"NSLocationWhenInUseUsageDescription" = "CFDash nutzt den Standort für Karte, Tempo und Navigation und damit das Bild bei gesperrtem iPhone weiterläuft.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Mit „Immer“ kann CFDash beim Verbinden mit dem Motorrad von selbst starten, auch wenn das iPhone gesperrt ist.";
+"NSBluetoothAlwaysUsageDescription" = "CFDash prüft auf Wunsch, ob das Motorrad Fahrzeugdaten über Bluetooth sendet.";

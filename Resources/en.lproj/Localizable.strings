@@ -1,0 +1,2 @@
+/* English is the source language: the texts stand in the code. To add a language, copy de.lproj and translate the right-hand side. */
+"Ready" = "Ready";

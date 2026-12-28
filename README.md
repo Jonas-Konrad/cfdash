@@ -1,0 +1,102 @@
+# CFDash
+
+**Map, navigation, music and ride data from your iPhone on the display of your CFMOTO. It keeps running while the iPhone is locked in your pocket.**
+
+![The map page on the display](docs/img/display-map-day.jpg)
+
+[Website with more pictures](https://jonas-konrad.github.io/cfdash/) · [Build it](#build-it) · [Contribute](CONTRIBUTING.md) · [Privacy](PRIVACY.md)
+
+CFDash draws the picture itself and sends it over the bike's own Wi-Fi, so there is no screen to keep unlocked and nothing to plug in.
+
+> CFDash is an independent hobby project. It is not made, endorsed or supported by CFMOTO, Carbit, Apple or Spotify. Use it at your own risk and set it up before you ride.
+
+## What it does
+
+- **Four pages on the display:** map, map and music, music, ride data. Switch them with a double press of ▲ or ▼ on the handlebar, the Action button or Siri.
+- **Navigation:** fast, twisty or without motorways, with lane guidance, speed limits, voice and automatic rerouting. Search with Apple Maps in the app, or share a route from Google Maps or Apple Maps to CFDash.
+- **Ride data:** lean angle, speed, distance and altitude. Every ride is stored on the iPhone and can be exported as GPX.
+- **On the way:** rain and ice warning, fuel stations along the route, elevation profile, offline map.
+- **Music:** cover, title and controls for Spotify (needs Spotify Premium and your own free client ID, the app explains how).
+- **Screen mirroring:** shows any other app on the display while the iPhone is unlocked.
+- **Starts by itself:** with a Shortcuts automation as soon as the iPhone joins the bike's Wi-Fi. It can start your speed camera app too and shows whether that app is still running.
+
+| Ride | Route | Lean angle | Passport |
+|---|---|---|---|
+| ![Ride](docs/img/app-start.jpg) | ![Route](docs/img/app-route.jpg) | ![A stored ride](docs/img/app-ride.jpg) | ![Passport](docs/img/app-pass.jpg) |
+
+## Made for Europe
+
+| | |
+|---|---|
+| Language | English and German, selectable in the settings. [Adding one](CONTRIBUTING.md#add-a-language) means translating one text file. |
+| Units | Kilometres or miles. They switch automatically when you ride into the UK. |
+| Speed limit signs | White or yellow ground, depending on the country |
+| Road numbers | Shields in the colours of the country |
+| Roundabouts | Drawn clockwise where people drive on the left |
+| Tolls | Can be avoided |
+
+Something is wrong in your country? Everything about signs and shields is in [`Core/Country.swift`](Core/Country.swift). Please open an issue or a pull request.
+
+## Which bikes
+
+| Bike | State |
+|---|---|
+| CFMOTO 675SR-R (display CFDL16, 800 × 386) | Tested on the real bike |
+| Other CFMOTO models that connect to the phone with a QR code (MotoPlay / EasyConnect) | Should work, not tested. Displays with another shape show the picture centred with black bars. |
+
+Still to be confirmed on the road, also on the 675SR-R: handlebar buttons, lean angle, screen mirroring and long rides with a locked iPhone. So far these ran in the simulator and at a standstill.
+
+If you try another model, please [tell us](../../issues) whether it works. The iPhone needs iOS 17 or later.
+
+## Build it
+
+CFDash is not in the App Store. You build it yourself with a Mac. A free Apple ID is enough, the app then has to be installed again every 7 days.
+
+1. Install Xcode from the App Store, then `brew install xcodegen`.
+2. Download the code: `git clone https://github.com/Jonas-Konrad/cfdash.git && cd cfdash`
+3. Create a file `Local.xcconfig` with your own values. The bundle ID has to be unique, so invent one:
+   ```
+   DEVELOPMENT_TEAM = ABCDE12345
+   CFDASH_BUNDLE_ID = com.example.mydash
+   ```
+   You find the team ID in Xcode under Settings, Accounts, or in the signing settings of the project.
+4. Run `xcodegen generate` and open `CFDash.xcodeproj`.
+5. Connect the iPhone, switch on Developer Mode on it (Settings, Privacy & Security), choose it in Xcode and press Run.
+6. On the iPhone, trust your certificate under Settings, General, VPN & Device Management.
+
+With a paid developer account the app can join the bike's Wi-Fi by itself, see [`Config.xcconfig`](Config.xcconfig).
+
+## First ride
+
+1. Switch the ignition on and open the page with the QR code on the display.
+2. Scan it in CFDash. If it is hard to scan, take a photo and choose “Read QR code from a photo”.
+3. Join the Wi-Fi of the bike once in the iPhone settings and leave “Auto-Join” on. CFDash shows the password to copy.
+4. Close the CFMOTO app completely, because only one app can talk to the display.
+5. Allow location. iOS needs it to keep the picture running while the iPhone is locked.
+
+From then on: ignition on, open the QR page, ride.
+
+## What does not work
+
+- The bike sends no engine data over this connection, so there is no rpm, fuel or tyre pressure.
+- Routes do not know live traffic.
+- The lean angle is calculated from GPS speed and the gyroscope. It is a good estimate, not a measuring instrument.
+- Some displays only accept the connection while the QR page is open.
+
+## Test without a bike
+
+`tools/simtest.sh` builds the app for the simulator, runs the logic tests, takes screenshots and lets the app talk to [fakedash](tools/fakedash/README.md), a simulated display.
+On a real iPhone in the same Wi-Fi as your Mac, fakedash works too.
+
+## Credits and licence
+
+[AGPL-3.0-or-later](LICENSE). If you publish a changed version, you have to publish its source code too.
+
+- `Link/` comes from [cfmoto-ios](https://github.com/BertilM11/cfmoto-ios), which builds on [OpenCfMoto](https://github.com/zanderp/open-cfmoto). `Link/BikeLink.swift` was changed.
+- `tools/fakedash/` comes from [RoadTrip](https://github.com/Kevinparra535/opencfmoto-ios).
+- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, tiles by [OpenFreeMap](https://openfreemap.org) and [OpenMapTiles](https://openmaptiles.org).
+- Routes by [Valhalla](https://github.com/valhalla/valhalla) on the public server of [FOSSGIS](https://www.fossgis.de). It is run by volunteers, so please keep requests rare. A fork with many users should run its own server.
+- Weather and elevation by [Open-Meteo](https://open-meteo.com) (CC BY 4.0), search and place names by Apple Maps.
+- The website uses the font [Barlow](https://github.com/jpt/barlow) (SIL Open Font License).
+
+CFMOTO, Apple, Spotify and other names belong to their owners and are used here only to say what CFDash works with.

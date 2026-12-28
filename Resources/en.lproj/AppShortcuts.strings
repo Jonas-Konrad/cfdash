@@ -1,0 +1,7 @@
+"Connect ${applicationName}" = "Connect ${applicationName}";
+"Start ${applicationName}" = "Start ${applicationName}";
+"Next page in ${applicationName}" = "Next page in ${applicationName}";
+"${applicationName} next" = "${applicationName} next";
+"Show ${page} in ${applicationName}" = "Show ${page} in ${applicationName}";
+"Navigate with ${applicationName}" = "Navigate with ${applicationName}";
+"Stop navigation in ${applicationName}" = "Stop navigation in ${applicationName}";

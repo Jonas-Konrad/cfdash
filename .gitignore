@@ -1,0 +1,8 @@
+*.xcodeproj
+App/Info.plist
+Local.xcconfig
+build/
+__pycache__/
+.DS_Store
+Broadcast/Info.plist
+Share/Info.plist
