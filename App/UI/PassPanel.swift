@@ -11,6 +11,10 @@ struct PassPanel: View {
     @State private var drawn = 0.0
     @State private var km = 0.0
     @State private var picture: URL?
+    @State private var map: UIImage?
+    @State private var width: CGFloat = 0
+    /// Counts up when the lines change, so the map is drawn again.
+    @State private var version = 0
     @Environment(\.accessibilityReduceMotion) private var still
 
     private var years: [Int] { Array(Set(rides.rides.map { Calendar.current.component(.year, from: $0.trip.start) })).sorted(by: >) }
@@ -59,14 +63,28 @@ struct PassPanel: View {
         .task(id: "\(year ?? 0)-\(list.count)") {
             let l = await rides.lines(list)
             lines = l
+            version += 1
             drawn = still ? 1 : 0
             km = still ? Units.long(s.meters) : 0
             withAnimation(.easeInOut(duration: 1.6)) { drawn = 1 }
             withAnimation(.easeOut(duration: 1.2)) { km = Units.long(s.meters) }
-            picture = list.isEmpty ? nil : SharePoster.make(name: tr("Passport"), lines: l, over: year.map { tr("My year \(String($0))") } ?? tr("My motorcycle passport"), title: "\(Int(Units.long(s.meters).rounded()).formatted()) \(Units.long)",
-                                                           stats: [("\(s.rides)", tr("Rides")), (Format.duration(s.moving), tr("in the saddle")), ("\(Int(max(s.leanLeft, s.leanRight).rounded()))°", tr("Lean angle")), ("\(Int(s.climb.rounded()).formatted()) m", tr("Climb"))])
+            guard !list.isEmpty else { picture = nil; return }
+            let poster = { (l: [[Coord]], map: UIImage?) in SharePoster.make(name: tr("Passport"), lines: l, map: map, over: year.map { tr("My year \(String($0))") } ?? tr("My motorcycle passport"), title: "\(Int(Units.long(s.meters).rounded()).formatted()) \(Units.long)",
+                                                           stats: [("\(s.rides)", tr("Rides")), (Format.duration(s.moving), tr("in the saddle")), ("\(Int(max(s.leanLeft, s.leanRight).rounded()))°", tr("Lean angle")), ("\(Int(s.climb.rounded()).formatted()) m", tr("Climb"))]) }
+            picture = poster(l, nil)
+            // With a map the picture would show where someone lives, so the surroundings of every start and end are left out.
+            let safe = await Task.detached { Geo.discreet(l) }.value
+            if !safe.isEmpty, let m = await PassMap.draw(safe, shape: SharePoster.shape, size: SharePoster.mapSize), !Task.isCancelled { picture = poster(safe, m) }
+        }
+        .task(id: "\(version)-\(Int(width))") {
+            guard width > 0, version > 0 else { return }
+            let m = await PassMap.draw(lines, shape: CGRect(x: 32, y: Self.above + 14, width: width - 64, height: 182), size: CGSize(width: width, height: Self.above + 420))
+            if !Task.isCancelled { withAnimation(still ? nil : .easeInOut(duration: 0.8)) { map = m } }
         }
     }
+
+    /// Height of the map above the lines, so it reaches the top edge of the card.
+    private static let above: CGFloat = 70
 
     private func pass(_ s: PassStats) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -76,7 +94,9 @@ struct PassPanel: View {
                 if let picture { ShareLink(item: picture) { Image(systemName: "square.and.arrow.up").font(.headline).frame(width: 44, height: 44) }.accessibilityLabel(tr("Share passport as image")) }
             }
             .foregroundStyle(.white.opacity(0.85)).frame(minHeight: 44)
-            Glow(lines: lines, share: drawn).frame(height: 210).accessibilityHidden(true)
+            Glow(lines: lines, share: drawn).frame(height: 210)
+                .background(alignment: .top) { if let map { MapGround(image: map, clear: 0.62).offset(y: -Self.above).transition(.opacity) } }
+                .zIndex(-1).accessibilityHidden(true)
             CountUp(value: km).font(.system(size: 52, weight: .heavy, design: .rounded)).foregroundStyle(.white).minimumScaleFactor(0.5).lineLimit(1)
                 .accessibilityLabel("\(Int(Units.long(s.meters).rounded())) \(Units.long)")
             HStack {
@@ -87,18 +107,33 @@ struct PassPanel: View {
             .padding(.top, 8)
         }
         .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 18)
-        .background { PassGround() }
+        .overlay(alignment: .bottomTrailing) { if map != nil { Text(PassMap.credit).font(.system(size: 7.5)).foregroundStyle(.white.opacity(0.4)).padding(.trailing, 18).padding(.bottom, 6) } }
+        .background { PassGround(grid: map == nil) }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(.white.opacity(0.14), lineWidth: 1))
     }
 }
 
 private struct PassGround: View {
+    var grid = true
     var body: some View {
         ZStack {
             LinearGradient(colors: [Color(red: 0.09, green: 0.15, blue: 0.36), Color(red: 0.04, green: 0.06, blue: 0.16)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            GridPattern().environment(\.colorScheme, .dark)
+            if grid { GridPattern().environment(\.colorScheme, .dark) }
         }
+    }
+}
+
+/// The map fades out towards the text at the bottom.
+private struct MapGround: View {
+    var image: UIImage
+    /// Share of the height from which the map fades.
+    var clear: Double
+    var body: some View {
+        Image(uiImage: image)
+            .mask(LinearGradient(stops: [.init(color: .black.opacity(0.2), location: 0), .init(color: .black.opacity(0.3), location: 0.1), .init(color: .black, location: 0.26), .init(color: .black, location: clear - 0.12), .init(color: .black.opacity(0.12), location: clear + 0.1), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+            .blendMode(.screen)
     }
 }
 
@@ -145,14 +180,22 @@ private struct StampView: View {
     }
 }
 
-/// Portrait image for sharing, without a map and without places except in the title.
+/// Portrait image for sharing. A single ride has no map; the passport has a faint one, without the surroundings of start and end.
 @MainActor
 enum SharePoster {
-    static func make(name: String, lines: [[Coord]], over: String, title: String, stats: [(String, String)]) -> URL? {
+    /// The map covers the whole width and reaches beyond the lines at the top and bottom.
+    private static let above: CGFloat = 130, tall: CGFloat = 250
+    static let mapSize = CGSize(width: 360, height: 580)
+    static let shape = CGRect(x: 40, y: above + 14, width: 280, height: tall - 28)
+
+    static func make(name: String, lines: [[Coord]], map: UIImage? = nil, over: String, title: String, stats: [(String, String)]) -> URL? {
         let v = VStack(alignment: .leading, spacing: 0) {
             Text(over).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.75))
             Text(title).font(.system(size: 30, weight: .heavy)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.6)
-            Glow(lines: lines, share: 1).frame(maxHeight: .infinity).padding(.vertical, 14)
+            Glow(lines: lines, share: 1).frame(height: map == nil ? nil : tall)
+                .background(alignment: .top) { if let map { MapGround(image: map, clear: 0.68).offset(y: -above) } }
+                .frame(maxHeight: .infinity)
+                .padding(.vertical, map == nil ? 14 : 0).zIndex(-1)
             HStack(alignment: .top) {
                 ForEach(Array(stats.enumerated()), id: \.offset) { _, s in
                     VStack(alignment: .leading, spacing: 2) {
@@ -163,8 +206,10 @@ enum SharePoster {
                 }
             }
             Text("\(DashModel.shared.bikeName.uppercased()) · CFDash").font(.system(size: 11, weight: .bold)).kerning(1).foregroundStyle(.white.opacity(0.5)).padding(.top, 18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .bottomTrailing) { if map != nil { Text(PassMap.credit).font(.system(size: 7)).foregroundStyle(.white.opacity(0.4)) } }
         }
-        .padding(26).frame(width: 360, height: 480).background { PassGround() }.environment(\.colorScheme, .dark).environment(\.dynamicTypeSize, .large)
+        .padding(26).frame(width: 360, height: 480).background { PassGround(grid: map == nil) }.clipped().environment(\.colorScheme, .dark).environment(\.dynamicTypeSize, .large)
         let r = ImageRenderer(content: v)
         r.scale = 3
         guard let d = r.uiImage?.jpegData(compressionQuality: 0.92) else { return nil }

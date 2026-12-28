@@ -9,7 +9,9 @@ import UIKit
 final class DashRenderer {
     private let map = MapRenderer()
     private var mover = Mover()
-    private var pageShown = Page.map
+    private(set) var pageShown = Page.map
+    /// Off for the preview on the iPhone, which blends the pages itself.
+    var fades = true
     private var started = false
     private var fading: CGImage?
     private var fadeStart = Date.distantPast
@@ -36,20 +38,27 @@ final class DashRenderer {
             if d < lead || pageShown == .map && d < lead + 60 { page = .map }
         }
         // On a page change, capture the old page once and fade it out over the new one.
-        if started, page != pageShown {
+        if fades, started, page != pageShown {
             paint(ctx, s, pageShown, next, now)
+            // If the last change is still running, continue from the blend that is visible now.
+            blend(ctx, now)
             fading = snapshot(ctx, width, height, similar ? kx : k, similar ? ky : k)
             fadeStart = now
         }
         pageShown = page
         started = true
         paint(ctx, s, page, next, now)
+        blend(ctx, now)
+    }
+
+    /// Lays the old page over the new one, fainter and fainter.
+    private func blend(_ ctx: CGContext, _ now: Date) {
         guard let old = fading else { return }
-        let f = now.timeIntervalSince(fadeStart) / 0.4
+        let f = now.timeIntervalSince(fadeStart) / 0.5
         guard f >= 0, f < 1 else { fading = nil; return }
-        let e = CGFloat(f * f * (3 - 2 * f)), grow = 1 + 0.05 * e
-        ctx.setAlpha(1 - e)
-        Draw.image(ctx, old, CGRect(x: 400 - 400 * grow, y: 192 - 192 * grow, width: 800 * grow, height: 384 * grow))
+        // Only the opacity changes: at 15 frames per second any movement of the whole picture would look jerky.
+        ctx.setAlpha(1 - CGFloat(f * f * (3 - 2 * f)))
+        Draw.image(ctx, old, CGRect(x: 0, y: 0, width: 800, height: 384))
         ctx.setAlpha(1)
     }
 
@@ -457,6 +466,7 @@ final class DashFrameSource: FrameSource {
     private let renderer = DashRenderer()
     private var timer: DispatchSourceTimer?
     private var pool: CVPixelBufferPool?
+    private var page: Page?
     private var ticks = 0, drawn = 0, count = 0, sum = 0.0, worst = 0.0
 
     init(width: Int, height: Int, sink: @escaping (CVPixelBuffer) -> Void) {
@@ -487,7 +497,8 @@ final class DashFrameSource: FrameSource {
     private func tick() {
         ticks += 1
         let s = DashHub.shared.current
-        if (s.fix?.speed ?? 0) < 0.8, ticks % 3 != 0, !renderer.isFading { return }
+        if (s.fix?.speed ?? 0) < 0.8, ticks % 3 != 0, !renderer.isFading, s.page == page { return }
+        page = s.page
         guard let pool else { return }
         var made: CVPixelBuffer?
         guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) == kCVReturnSuccess, let b = made else { return }

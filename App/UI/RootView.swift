@@ -112,27 +112,46 @@ struct RootView: View {
     }
 }
 
-/// Shows on the iPhone what the display shows.
+/// Shows on the iPhone what the display shows. The iPhone itself blends from page to page, at its full frame rate.
 struct Preview: View {
-    @State private var image: UIImage?
-    @State private var renderer = DashRenderer()
+    @EnvironmentObject private var model: DashModel
+    @State private var shot: Shot?
+    @State private var artist = Artist()
     @Environment(\.scenePhase) private var phase
+
+    fileprivate struct Shot { var image: UIImage; var page: Page; var turn = 0 }
+    private struct Wake: Equatable { var phase: ScenePhase; var page: Page }
+
+    /// Draws one picture after the other, also when a page change interrupts the wait.
+    fileprivate actor Artist {
+        private let renderer: DashRenderer = { let r = DashRenderer(); r.fades = false; return r }()
+        func draw(_ s: DashState) -> Shot? { Preview.render(renderer, s).map { Shot(image: $0, page: renderer.pageShown) } }
+    }
 
     var body: some View {
         ZStack {
             Color.black
-            if let image { Image(uiImage: image).resizable().scaledToFit() }
+            // The new page fades in above the old one, which only goes afterwards. Otherwise the black behind them would shine through.
+            if let shot {
+                Image(uiImage: shot.image).resizable().scaledToFit().id(shot.turn).zIndex(Double(shot.turn + 1))
+                    .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.linear(duration: 0.02).delay(0.32))))
+            }
         }
         .aspectRatio(800 / 384, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr("Preview of the display"))
-        // In the background only the bike's display is drawn, the preview rests.
-        .task(id: phase) {
+        // In the background only the bike's display is drawn, the preview rests. A new page is drawn at once.
+        .task(id: Wake(phase: phase, page: model.page)) {
             while !Task.isCancelled, phase == .active {
-                let r = renderer
-                image = await Task.detached(priority: .userInitiated) { Preview.render(r, DashHub.shared.current) }.value
-                try? await Task.sleep(for: .milliseconds(180))
+                let drawn = await artist.draw(DashHub.shared.current)
+                if Task.isCancelled { return }
+                if var new = drawn {
+                    let turned = shot.map { $0.page != new.page } ?? false
+                    new.turn = (shot?.turn ?? 0) + (turned ? 1 : 0)
+                    withAnimation(turned ? .easeInOut(duration: 0.32) : nil) { shot = new }
+                }
+                try? await Task.sleep(for: .milliseconds(100))
             }
         }
     }

@@ -113,7 +113,7 @@ final class RideStore: ObservableObject {
         return m?.subLocality.flatMap { m?.locality == nil ? $0 : nil } ?? m?.locality ?? m?.name
     }
 
-    /// Simplified lines of all rides for the passport, at most 160 points per ride.
+    /// Simplified lines of all rides for the passport, at most 320 points per ride.
     func lines(_ list: [Ride]) async -> [[Coord]] {
         var out: [[Coord]] = []
         for r in list {
@@ -121,7 +121,7 @@ final class RideStore: ObservableObject {
             let url = file(r)
             let line = await Task.detached { () -> [Coord] in
                 let p = (try? JSONDecoder().decode([RidePoint].self, from: Data(contentsOf: url))) ?? []
-                let step = max(1, p.count / 160)
+                let step = max(1, p.count / 320)
                 return p.enumerated().filter { $0.offset % step == 0 || $0.offset == p.count - 1 }.map(\.element.c)
             }.value
             outlines[r.id] = (r.end, line)
@@ -130,22 +130,25 @@ final class RideStore: ObservableObject {
         return out
     }
 
-    /// Invented rides for the screenshot test.
-    func seed() {
+    /// Invented rides on real roads for the screenshot test. Without internet the lines are invented too.
+    func seed() async {
         guard rides.isEmpty else { return }
-        let plan: [(String, String, Double, Double, Double, Double, Int)] = [("Corvara", "Bolzano", 46.55, 11.87, 230, 52, 8), ("Bolzano", "Bormio", 46.50, 11.35, 285, 71, 14),
-            ("Corvara", "Cortina d’Ampezzo", 46.55, 11.87, 95, 58, 22), ("Arabba", "Corvara", 46.50, 11.87, 200, 134, 6), ("Merano", "Corvara", 46.67, 11.16, 125, 46, 17)]
+        let corvara = Coord(lat: 46.5506, lon: 11.8735), bolzano = Coord(lat: 46.4983, lon: 11.3548), merano = Coord(lat: 46.6696, lon: 11.1594), cortina = Coord(lat: 46.5405, lon: 12.1357)
+        let arabba = Coord(lat: 46.4970, lon: 11.8740), giau = Coord(lat: 46.4826, lon: 12.0533), fedaia = Coord(lat: 46.4560, lon: 11.8890), vipiteno = Coord(lat: 46.8930, lon: 11.4330)
+        let plan: [(String, String, [Coord], Int)] = [("Corvara", "Bolzano", [corvara, bolzano], 8), ("Bolzano", "Merano", [bolzano, merano], 14), ("Corvara", "Cortina d’Ampezzo", [corvara, cortina], 13),
+            ("Arabba", "Corvara", [arabba, fedaia, giau, cortina, corvara], 9), ("Merano", "Corvara", [merano, vipiteno, corvara], 15)]
         for (n, p) in plan.enumerated() {
-            let start = Calendar.current.date(byAdding: .day, value: -9 * (n + 1), to: Calendar.current.startOfDay(for: Date()))!.addingTimeInterval(Double(p.6) * 3600)
-            var c = Coord(lat: p.2, lon: p.3), list: [RidePoint] = [], t = Trip(), time = start
+            let start = Calendar.current.date(byAdding: .day, value: -9 * (n + 1), to: Calendar.current.startOfDay(for: Date()))!.addingTimeInterval(Double(p.3) * 3600)
+            let stops = p.2.map { Stop(name: "", coord: $0, via: true) }
+            await Pace.shared.wait()
+            let road = (try? await Net.post(Valhalla.base + "/route", json: Valhalla.routeBody(stops: stops, heading: nil, style: .noMotorway, avoidTolls: true))).flatMap { Valhalla.parse($0).first?.shape }
+            let path = Self.even(road ?? p.2, step: 60)
+            var list: [RidePoint] = [], t = Trip(), time = start
             t.start = start
-            let count = Int(p.5 * 1000 / 60)
-            for i in 0..<count {
-                let x = Double(i), bend = 60 * sin(x / 23 + Double(n)) + 38 * sin(x / 8)
-                let v = 21 + 5 * sin(x / 37) - abs(bend) / 14
-                c = Geo.move(c, meters: 60, bearing: p.4 + bend + 45 * sin(x / Double(count) * 6))
+            for (i, c) in path.enumerated() {
+                let x = Double(i), v = 19 + 6 * sin(x / 37) - 3 * abs(sin(x / 8))
                 time += 60 / v
-                let l = 25 * cos(x / 8) + 9 * cos(x / 23), h = 820 + 330 * sin(x / Double(count) * 5) + 25 * sin(x / 19)
+                let l = 25 * cos(x / 8) + 9 * cos(x / 23), h = 820 + 330 * sin(x / Double(path.count) * 5) + 25 * sin(x / 19)
                 list.append(RidePoint(c: c, t: time, v: v, h: h, l: l))
                 t.add(meters: 60, seconds: 60 / v, speed: v, lean: (max(0, -l), max(0, l)), altitude: h)
             }
@@ -154,6 +157,24 @@ final class RideStore: ObservableObject {
             try? JSONEncoder().encode(list).write(to: file(r), options: .atomic)
         }
         index()
+    }
+
+    /// Points at equal distances along a line.
+    private static func even(_ line: [Coord], step: Double) -> [Coord] {
+        guard var at = line.first else { return [] }
+        var out = [at], rest = step
+        for b in line.dropFirst() {
+            var d = Geo.distance(at, b)
+            while d >= rest {
+                at = Geo.move(at, meters: rest, bearing: Geo.bearing(at, b))
+                out.append(at)
+                d = Geo.distance(at, b)
+                rest = step
+            }
+            rest -= d
+            at = b
+        }
+        return out
     }
 
     private func index() { try? JSONEncoder().encode(rides).write(to: folder.appendingPathComponent("rides.json"), options: .atomic) }

@@ -61,6 +61,30 @@ final class TileStore: @unchecked Sendable {
         }
     }
 
+    /// Tiles for a still picture, at most four at a time. Tiles that cannot be loaded are missing in the result.
+    func tiles(_ list: [TileID]) async -> [TilePaths] {
+        var out: [TilePaths] = [], next = list.makeIterator()
+        await withTaskGroup(of: TilePaths?.self) { g in
+            func add() { if let t = next.next() { g.addTask { await self.tile(t) } } }
+            for _ in 0..<4 { add() }
+            for await t in g {
+                if let t { out.append(t) }
+                add()
+            }
+        }
+        return out
+    }
+
+    private func tile(_ t: TileID) async -> TilePaths? {
+        if let hit = cache.object(forKey: key(t)) { return hit }
+        var data = try? Data(contentsOf: file(t))
+        if data == nil { data = try? await download(t) }
+        guard let data else { return nil }
+        let paths = TilePaths(t, data)
+        cache.setObject(paths, forKey: key(t))
+        return paths
+    }
+
     private func finish(_ t: TileID, _ data: Data?) {
         let paths = data.map { TilePaths(t, $0) }
         lock.lock()
@@ -170,12 +194,12 @@ struct MapLabel {
 }
 
 /// Finished paths of a tile in tile coordinates (0 to 4096).
-final class TilePaths {
+final class TilePaths: @unchecked Sendable {
     enum Road: Int, CaseIterable { case path, track, service, minor, tertiary, secondary, primary, trunk, motorway }
 
     let id: TileID
     let wood = CGMutablePath(), grass = CGMutablePath(), town = CGMutablePath(), water = CGMutablePath()
-    let river = CGMutablePath(), rail = CGMutablePath(), building = CGMutablePath()
+    let river = CGMutablePath(), rail = CGMutablePath(), building = CGMutablePath(), border = CGMutablePath()
     var roads: [Road: CGMutablePath] = [:]
     var labels: [MapLabel] = []
     /// Roads with names, for "which road am I on".
@@ -183,7 +207,10 @@ final class TilePaths {
 
     init(_ id: TileID, _ data: Data) {
         self.id = id
-        let tile = VectorTile(data, wanted: ["landcover", "landuse", "park", "water", "waterway", "transportation", "transportation_name", "building", "place", "poi"])
+        var wanted: Set = ["landcover", "landuse", "park", "water", "waterway", "transportation", "transportation_name", "building", "place", "poi"]
+        // Country borders only appear on the overview behind the rides.
+        if id.z <= 10 { wanted.insert("boundary") }
+        let tile = VectorTile(data, wanted: wanted)
         for (name, layer) in tile.layers {
             let k = 4096 / Double(layer.extent)
             for f in layer.features { add(name, f, k) }
@@ -201,6 +228,7 @@ final class TilePaths {
         case "water": trace(f, water, k)
         case "waterway": if cls == "river" || cls == "canal" || id.z >= 13 { trace(f, river, k) }
         case "building": trace(f, building, k)
+        case "boundary": if f.props["admin_level"]?.number == 2, f.props["maritime"]?.number != 1 { trace(f, border, k) }
         case "transportation":
             guard f.type == 2 else { return }
             if cls == "rail" { trace(f, rail, k); return }

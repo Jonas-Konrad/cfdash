@@ -15,7 +15,7 @@ final class Demo {
     }
 
     private func run() async {
-        model.rides.seed()
+        await model.rides.seed()
         send(start, 0, 90)
         var t = Track(id: "demo", title: "Curves to the Horizon", artist: "The Test Riders", album: "Demo")
         t.playing = true; t.duration = 214; t.position = 47; t.next = "Summit · The Test Riders"

@@ -7,7 +7,7 @@ Some functions need the internet. They send only what they need, directly from y
 | Service | When | What it receives |
 |---|---|---|
 | Valhalla, run by FOSSGIS | Route and speed limits | Start, destination, stops, position and the line of the route |
-| OpenFreeMap | Map on the display | The numbers of the map tiles around you and along the route |
+| OpenFreeMap | Map on the display and behind the passport | The numbers of the map tiles around you, along the route and around your rides |
 | Open-Meteo | Rain, temperature, elevation profile | Points on your route, rounded to about 1 km (weather) or 100 m (elevation) |
 | Apple | Search, map in the app, country and place names | What you search for and the position |
 | Spotify, only if you sign in | Music page | The usual requests of a Spotify app under your own client ID |
@@ -16,4 +16,5 @@ Some functions need the internet. They send only what they need, directly from y
 Each service also sees your IP address, as with every request on the internet.
 
 - The Wi-Fi password of the bike and the Spotify sign-in are kept in the keychain of the iPhone.
+- The passport picture you can share shows a faint map. About 2 km around every start and end are left out of the lines. The picture of a single ride has no map, but its title names the places.
 - “Share log” in the settings creates a text file. Look through it before you post it, because it can contain place names.

@@ -250,12 +250,28 @@ struct RideCard: View {
 struct TrackShape: Shape {
     var lines: [[Coord]]
     func path(in r: CGRect) -> Path {
-        let w = lines.map { $0.map(Geo.world) }, all = w.flatMap { $0 }
-        guard let x0 = all.map(\.x).min(), let x1 = all.map(\.x).max(), let y0 = all.map(\.y).min(), let y1 = all.map(\.y).max() else { return Path() }
-        let k = min(r.width / max(1e-9, x1 - x0), r.height / max(1e-9, y1 - y0))
-        let ox = r.midX - (x0 + x1) / 2 * k, oy = r.midY - (y0 + y1) / 2 * k
-        return Path { p in for l in w where l.count > 1 { p.addLines(l.map { CGPoint(x: ox + $0.x * k, y: oy + $0.y * k) }) } }
+        guard let f = TrackFit(lines, in: r) else { return Path() }
+        return Path { p in for l in lines where l.count > 1 { p.addLines(l.map(f.point)) } }
     }
+}
+
+/// Position and scale at which lines fill a rectangle. The map behind the rides uses the same.
+struct TrackFit {
+    /// Points per world unit.
+    var k: Double
+    var x: Double, y: Double
+
+    init?(_ lines: [[Coord]], in r: CGRect) {
+        let w = lines.flatMap { $0 }.map(Geo.world)
+        guard let x0 = w.map(\.x).min(), let x1 = w.map(\.x).max(), let y0 = w.map(\.y).min(), let y1 = w.map(\.y).max(), r.width > 0, r.height > 0 else { return nil }
+        k = min(r.width / max(2e-5, x1 - x0), r.height / max(2e-5, y1 - y0))
+        x = r.midX - (x0 + x1) / 2 * k
+        y = r.midY - (y0 + y1) / 2 * k
+    }
+
+    func point(_ w: World) -> CGPoint { CGPoint(x: x + w.x * k, y: y + w.y * k) }
+    func point(_ c: Coord) -> CGPoint { point(Geo.world(c)) }
+    func world(_ p: CGPoint) -> World { World(x: (p.x - x) / k, y: (p.y - y) / k) }
 }
 
 /// The broadcast button of iOS. Only this button may start screen recording.

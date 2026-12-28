@@ -12,6 +12,10 @@ check(Geo.decodePolyline(Geo.encodePolyline([muc, aug])).count == 2 && near(Geo.
 check(Geo.turn(350, 10) == 20 && Geo.turn(10, 350) == -20, "rotation")
 check(near(Geo.decodePolyline("_p~iF~ps|U_ulLnnqC_mqNvxq`@", precision: 1e5)[2], 43.252, -126.453), "polyline Google")
 
+let ride = (0...100).map { Geo.move(muc, meters: Double($0) * 500, bearing: 70) }, safe = Geo.discreet([ride, ride.reversed()])
+check(safe.count == 2 && safe.allSatisfy { l in l.allSatisfy { Geo.distance($0, muc) > 1000 && Geo.distance($0, ride[100]) > 1000 } }, "start and end hidden")
+check(safe.first.map { $0.count > 85 } == true && Geo.discreet([[muc, Geo.move(muc, meters: 400, bearing: 0)]]).isEmpty, "the rest stays")
+
 // Links
 var r = stops("My route https://www.google.com/maps/dir/48.1,11.5/Augsburg/Ulm,+Deutschland/@48.3,10.7,9z/data=!3m1!4b1!4m14!4m13!1m1!4e1!1m5!1m1!1s0x479e:0x1!2m2!1d10.898!2d48.371!1m5!1m1!1s0x2:0x3!2m2!1d9.9934!2d48.4011!3e0?entry=ttu")
 check(r?.stops.count == 2 && near(r?.stops[0].coord, 48.371, 10.898) && near(r?.stops[1].coord, 48.4011, 9.9934) && r?.stops[1].name == "Ulm, Deutschland", "Google dir \(String(describing: r))")

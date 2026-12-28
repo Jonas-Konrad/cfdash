@@ -49,6 +49,20 @@ enum Geo {
                      lon: c.lon + meters * sin(b) / (111_195 * max(0.01, cos(c.lat * .pi / 180))))
     }
 
+    /// Lines without the surroundings of every start and end, for pictures with a map. The hidden circles are
+    /// centred on a coarse grid instead of the place itself, so their middle does not give it away.
+    static func discreet(_ lines: [[Coord]], radius: Double = 2000) -> [[Coord]] {
+        func snap(_ v: Double, _ step: Double) -> Double { ((v / step).rounded(.down) + 0.5) * step }
+        let zones = Set(lines.flatMap { [$0.first, $0.last].compactMap { $0 } }.map { Coord(lat: snap($0.lat, 0.012), lon: snap($0.lon, 0.016)) })
+        return lines.flatMap { line -> [[Coord]] in
+            var parts: [[Coord]] = [[]]
+            for c in line {
+                if zones.contains(where: { distance($0, c) < radius }) { if parts[parts.count - 1].count > 0 { parts.append([]) } } else { parts[parts.count - 1].append(c) }
+            }
+            return parts.filter { $0.count > 1 }
+        }
+    }
+
     static func normalize(_ deg: Double) -> Double {
         let d = deg.truncatingRemainder(dividingBy: 360)
         return d < 0 ? d + 360 : d
