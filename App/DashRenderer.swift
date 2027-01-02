@@ -125,15 +125,7 @@ final class DashRenderer {
         let reach = 620 * v.mpp, shape = t.route.shape
         func path(_ from: Double, _ to: Double) -> CGPath {
             let path = CGMutablePath()
-            var i = t.segment
-            while i > 0, t.along[i] > from { i -= 1 }
-            path.move(to: v.point(Geo.world(t.point(at: from).coord)))
-            i += 1
-            while i < shape.count, t.along[i] < to {
-                if t.along[i] > from { path.addLine(to: v.point(Geo.world(shape[i]))) }
-                i += 1
-            }
-            path.addLine(to: v.point(Geo.world(t.point(at: to).coord)))
+            path.addLines(between: t.stretch(from, to).map(v.point))
             return path
         }
         let total = t.along.last ?? 0

@@ -1,5 +1,9 @@
 # What is new
 
+## 0.8.3
+
+- **Smoother map:** roads, rivers, lakes and the route run in flowing curves instead of short straight pieces with corners.
+
 ## 0.8.2
 
 - The reminder before the signature ends now also fits an installation with Sideloadly or AltStore.

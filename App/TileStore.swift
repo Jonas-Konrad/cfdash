@@ -221,13 +221,13 @@ final class TilePaths: @unchecked Sendable {
         let cls = f.props["class"]?.string ?? ""
         switch layer {
         case "landcover":
-            if cls == "wood" { trace(f, wood, k) } else if cls == "grass" || cls == "farmland" && id.z < 9 { trace(f, grass, k) }
+            if cls == "wood" { trace(f, wood, k, soft: false) } else if cls == "grass" || cls == "farmland" && id.z < 9 { trace(f, grass, k, soft: false) }
         case "park": break
         case "landuse":
-            if ["residential", "commercial", "industrial", "retail", "suburb", "neighbourhood"].contains(cls) { trace(f, town, k) }
+            if ["residential", "commercial", "industrial", "retail", "suburb", "neighbourhood"].contains(cls) { trace(f, town, k, soft: false) }
         case "water": trace(f, water, k)
         case "waterway": if cls == "river" || cls == "canal" || id.z >= 13 { trace(f, river, k) }
-        case "building": trace(f, building, k)
+        case "building": trace(f, building, k, soft: false)
         case "boundary": if f.props["admin_level"]?.number == 2, f.props["maritime"]?.number != 1 { trace(f, border, k) }
         case "transportation":
             guard f.type == 2 else { return }
@@ -258,15 +258,25 @@ final class TilePaths: @unchecked Sendable {
         }
     }
 
-    private func trace(_ f: VectorTile.Feature, _ path: CGMutablePath, _ k: Double) {
+    /// `soft`: bends become curves instead of short straight pieces. Areas on land keep their
+    /// edges, otherwise gaps would open where a wood, a meadow and a village share a border.
+    private func trace(_ f: VectorTile.Feature, _ path: CGMutablePath, _ k: Double, soft: Bool = true) {
+        let area = f.type == 3
         for part in f.parts where part.count > 1 {
-            var last = part[0]
-            path.move(to: CGPoint(x: Double(last.x) * k, y: Double(last.y) * k))
+            var last = part[0], line = [CGPoint(x: Double(last.x) * k, y: Double(last.y) * k)]
             for (i, p) in part.enumerated().dropFirst() where abs(p.x - last.x) + abs(p.y - last.y) > 3 || i == part.count - 1 {
-                path.addLine(to: CGPoint(x: Double(p.x) * k, y: Double(p.y) * k))
+                line.append(CGPoint(x: Double(p.x) * k, y: Double(p.y) * k))
                 last = p
             }
-            if f.type == 3 { path.closeSubpath() }
+            path.move(to: line[0])
+            let size = 4096.0, bends = soft ? Smooth.bends(line, closed: area, tile: size) : []
+            for i in 1..<line.count {
+                let a = line[i - 1], b = line[i]
+                // The neighbouring tile draws what lies completely beyond the edge.
+                if !area, max(a.x, b.x) < 0 || max(a.y, b.y) < 0 || Double(min(a.x, b.x)) > size || Double(min(a.y, b.y)) > size { path.move(to: b); continue }
+                if soft, let c = bends[i - 1] { path.addCurve(to: b, control1: c.a, control2: c.b) } else { path.addLine(to: b) }
+            }
+            if area { path.closeSubpath() }
         }
     }
 

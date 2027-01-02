@@ -6,6 +6,9 @@ struct RouteTracker {
     private(set) var route: Route
     /// Distance from the start to each shape point in metres.
     let along: [Double]
+    /// The route as it is drawn: map coordinates and the curve of every piece.
+    private let line: [CGPoint]
+    private let bends: [Smooth.Bend?]
     private(set) var segment = 0
     private(set) var done = 0.0
     private(set) var offRoute = false
@@ -18,6 +21,8 @@ struct RouteTracker {
         var sum = 0.0, list = [0.0]
         for (a, b) in zip(route.shape, route.shape.dropFirst()) { sum += Geo.distance(a, b); list.append(sum) }
         along = list
+        line = route.shape.map { let w = Geo.world($0); return CGPoint(x: w.x, y: w.y) }
+        bends = Smooth.bends(line)
     }
 
     mutating func setLimits(_ l: [UInt8]) { route.limits = l }
@@ -76,7 +81,37 @@ struct RouteTracker {
         while i < along.count - 2, along[i + 1] < m { i += 1 }
         let a = route.shape[i], b = route.shape[i + 1], len = along[i + 1] - along[i]
         let t = len > 0 ? (m - along[i]) / len : 0
-        return (Coord(lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t), Geo.bearing(a, b))
+        guard let bend = bends[i], len > 0 else {
+            return (Coord(lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t), Geo.bearing(a, b))
+        }
+        // The place on the curve beside the same place on the straight piece.
+        var low = 0.0, high = 1.0
+        for _ in 0..<14 {
+            let mid = (low + high) / 2
+            if Smooth.progress(Smooth.at(mid, line[i], bend, line[i + 1]).point, line[i], line[i + 1]) < t { low = mid } else { high = mid }
+        }
+        let c = Smooth.at((low + high) / 2, line[i], bend, line[i + 1])
+        return (Geo.coord(World(x: c.point.x, y: c.point.y)), Geo.normalize(atan2(c.dx, -c.dy) * 180 / .pi))
+    }
+
+    /// Part of the route as a flowing line in map coordinates.
+    func stretch(_ from: Double, _ to: Double) -> [World] {
+        var i = segment
+        while i > 0, along[i] > from { i -= 1 }
+        var out = [Geo.world(point(at: from).coord)]
+        while i < bends.count, along[i] < to {
+            if along[i] > from { out.append(World(x: line[i].x, y: line[i].y)) }
+            if let b = bends[i] {
+                for k in 1..<8 {
+                    let p = Smooth.at(Double(k) / 8, line[i], b, line[i + 1]).point
+                    let m = along[i] + Smooth.progress(p, line[i], line[i + 1]) * (along[i + 1] - along[i])
+                    if m > from, m < to { out.append(World(x: p.x, y: p.y)) }
+                }
+            }
+            i += 1
+        }
+        out.append(Geo.world(point(at: to).coord))
+        return out
     }
 
     /// Next instruction ahead of the rider with its distance, plus the one after it.

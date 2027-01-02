@@ -7,7 +7,8 @@ cd "$(dirname "$0")/.."
 WEB=; [ "${1:-}" = web ] && WEB=1
 OUT=build/result${WEB:+-web}; mkdir -p "$OUT"
 python3 tools/check_strings.py
-swiftc -swift-version 5 -o build/logic Core/*.swift Shared/*.swift tests/main.swift && build/logic | tail -3
+swiftc -swift-version 5 -o build/logic Core/*.swift Shared/*.swift tests/main.swift
+build/logic | tail -3
 xcodegen generate
 if ! xcodebuild -project CFDash.xcodeproj -scheme CFDash -configuration Release -sdk iphonesimulator \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build > build/xcodebuild.log 2>&1; then

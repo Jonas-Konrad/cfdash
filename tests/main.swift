@@ -16,6 +16,23 @@ let ride = (0...100).map { Geo.move(muc, meters: Double($0) * 500, bearing: 70) 
 check(safe.count == 2 && safe.allSatisfy { l in l.allSatisfy { Geo.distance($0, muc) > 1000 && Geo.distance($0, ride[100]) > 1000 } }, "start and end hidden")
 check(safe.first.map { $0.count > 85 } == true && Geo.discreet([[muc, Geo.move(muc, meters: 400, bearing: 0)]]).isEmpty, "the rest stays")
 
+// Flowing curves
+let circle = (0...12).map { CGPoint(x: 100 * cos(Double($0) * .pi / 6), y: 100 * sin(Double($0) * .pi / 6)) }
+func off(_ p: [CGPoint], closed: Bool = false, _ d: (CGPoint) -> Double) -> Double {
+    zip(p.indices, Smooth.bends(p, closed: closed)).flatMap { i, b in b.map { b in (0...10).map { d(Smooth.at(Double($0) / 10, p[i], b, p[i + 1]).point) } } ?? [] }.max() ?? 0
+}
+check(Smooth.bends(circle, closed: true).allSatisfy { $0 != nil } && off(circle, closed: true) { q in let r: Double = hypot(Double(q.x), Double(q.y)); return abs(r - 100) } < 0.05, "circle stays round")
+let angle90 = [CGPoint(x: 0, y: 0), CGPoint(x: 100, y: 0), CGPoint(x: 100, y: 100)]
+check(Smooth.bends(angle90).allSatisfy { $0 == nil }, "corner stays a corner")
+let entry = [CGPoint(x: -500, y: 0), CGPoint(x: 0, y: 0), CGPoint(x: 20, y: 3), CGPoint(x: 38, y: 12), CGPoint(x: 52, y: 26)]
+check(off(entry) { q in q.x < 0 ? abs(Double(q.y)) : 0 } < 0.3, "straight before a bend stays straight")
+check(Smooth.bends([]).isEmpty && Smooth.bends([.zero, .zero, .zero]).count == 2, "empty lines")
+// The same bend cut for two neighbouring tiles: straight across the edge (x = 100) and no kink on either side.
+let arch = (0...9).map { CGPoint(x: 15 + 20 * Double($0), y: 0.01 * pow(20 * Double($0) - 90, 2)) }
+let leftTile = Smooth.bends(Array(arch.prefix(6)) + [CGPoint(x: 122, y: 2)], tile: 100), rightTile = Smooth.bends(arch.map { CGPoint(x: $0.x - 100, y: $0.y) }, tile: 4096)
+check(leftTile[4] == nil && rightTile[4] == nil && leftTile[3] != nil && rightTile[5] != nil, "no step at the tile edge")
+if let b = leftTile[3] { check(abs(atan2(Double(arch[4].y - b.b.y), Double(arch[4].x - b.b.x)) - atan2(Double(arch[5].y - arch[4].y), 20)) < 0.001, "no kink at the tile edge") }
+
 // Shared storage after AltStore or Sideloadly have signed the app again
 let signed = Data([0x30, 0x82, 0xff, 0x00]) + Data("""
 <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Name</key><string>x</string><key>Entitlements</key><dict><key>com.apple.security.application-groups</key><array><string>group.other</string><string>group.net.cfdash.app.TEAM</string></array></dict></dict></plist>
@@ -61,6 +78,11 @@ var pos = Geo.move(shape[0], meters: 300, bearing: 0)
 t.update(Geo.move(pos, meters: 8, bearing: 90), accuracy: 5, speed: 14, heading: 0)
 check(abs(t.done - 300) < 3 && t.next?.maneuver.turn == .right && abs(t.next!.distance - 700) < 5, "progress \(t.done)")
 check(abs(t.point(at: 1025).heading - 90) < 1, "bearing after turn")
+let wave = (0...40).map { Geo.move(Geo.move(muc, meters: Double($0) * 20, bearing: 0), meters: 60 * sin(Double($0) / 4), bearing: 90) }
+let flow = RouteTracker(Route(shape: wave, maneuvers: [], length: 900, duration: 60, name: "")), goal = flow.along.last!
+let steps = stride(from: 0, to: goal - 2, by: 2).map { (flow.point(at: $0), flow.point(at: $0 + 2)) }
+check(steps.allSatisfy { abs(Geo.turn($0.heading, $1.heading)) < 8 && Geo.distance($0.coord, $1.coord) < 3 }, "rider flows along the curve")
+check(flow.stretch(0, goal).count > 200 && near(Geo.coord(flow.stretch(100, 300)[0]), flow.point(at: 100).coord.lat, flow.point(at: 100).coord.lon), "route drawn as curve")
 for _ in 0..<4 { pos = Geo.move(pos, meters: 60, bearing: 270); t.update(pos, accuracy: 5, speed: 14, heading: 270) }
 check(t.offRoute, "deviation")
 t.update(shape[30], accuracy: 5, speed: 14, heading: 90)
