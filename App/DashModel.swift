@@ -44,7 +44,7 @@ final class DashModel: ObservableObject {
     private var demo: Demo?
 
     private init() {
-        UserDefaults.standard.register(defaults: ["auto": true, "mapDuringTurn": true, "zoom": 1.0, "theme": "auto", "buttons": true, "weather": true])
+        UserDefaults.standard.register(defaults: ["auto": true, "mapDuringTurn": true, "zoom": 1.0, "theme": "auto", "buttons": true, "weather": true, "bends": true])
         Country.current = Country(UserDefaults.standard.string(forKey: "country") ?? Locale.current.region?.identifier ?? "")
         UIDevice.current.isBatteryMonitoringEnabled = true
         permission = location.authorization
@@ -58,6 +58,10 @@ final class DashModel: ObservableObject {
             guard let self else { return }
             self.step(by)
             DashHub.shared.toast(self.page.title, seconds: 1.6)
+        }
+        buttons.onFuel = { [weak self] in
+            guard let self, !self.testingButtons else { return }
+            self.navigator.toggleFuel()
         }
         navigator.onSpoken = { [weak self] in self?.buttons.resume() }
         navigator.needFix = { [weak self] in self?.location.set(.full) }
@@ -181,6 +185,7 @@ final class DashModel: ObservableObject {
             location.set(.full)
             lean.start()
             if parked != nil { parked = nil; Parked.save(nil) }
+            if Signature.warns(Signature.end) { DashHub.shared.toast(tr("CFDash has to be installed again soon"), seconds: 8) }
         } else {
             rideEnded()
             rides.finish()
@@ -304,6 +309,25 @@ final class DashModel: ObservableObject {
         Group.store.removeObject(forKey: "sharedText")
         navigator.open(text)
         if page != .map, page != .split { page = .map }
+    }
+
+    // MARK: Files
+
+    /// A GPX tour or a backup of the rides, opened from another app or chosen in CFDash.
+    func open(file url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        let data = try? Data(contentsOf: url)
+        if scoped { url.stopAccessingSecurityScopedResource() }
+        guard let data else { return navigator.complain(tr("The file could not be read.")) }
+        if (try? RideBackup.read(data)) != nil {
+            Task {
+                let n = try? await rides.restore(data)
+                navigator.complain(n == nil ? tr("The file could not be read.") : tr("\(n ?? 0) rides added"))
+            }
+        } else if let t = GPX.read(data, name: url.deletingPathExtension().lastPathComponent) {
+            navigator.add(t)
+            if page != .map, page != .split { page = .map }
+        } else { navigator.complain(tr("This file contains no tour.")) }
     }
 
     // MARK: Foreground and background

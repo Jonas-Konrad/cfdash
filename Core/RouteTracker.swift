@@ -9,6 +9,8 @@ struct RouteTracker {
     private(set) var segment = 0
     private(set) var done = 0.0
     private(set) var offRoute = false
+    /// Closest point of the route while off it.
+    private(set) var away: (coord: Coord, distance: Double)?
     private var misses = 0
 
     init(_ route: Route) {
@@ -34,11 +36,17 @@ struct RouteTracker {
         if hit.distance <= limit {
             misses = 0
             offRoute = false
+            away = nil
             segment = hit.segment
             done = hit.along
         } else {
             misses += 1
             if misses >= 4, speed > 2 { offRoute = true }
+            if offRoute {
+                let a = route.shape[hit.segment], b = route.shape[hit.segment + 1], len = along[hit.segment + 1] - along[hit.segment]
+                let t = len > 0 ? (hit.along - along[hit.segment]) / len : 0
+                away = (Coord(lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t), hit.distance)
+            }
         }
     }
 

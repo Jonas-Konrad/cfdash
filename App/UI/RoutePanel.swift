@@ -53,7 +53,7 @@ struct RoutePanel: View {
                     .frame(width: 58, height: 58).background(Color.brand, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).contentTransition(.symbolEffect(.replace))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(l.offRoute ? tr("Off route") : Format.distanceText(l.distance)).font(.system(.largeTitle, design: .rounded).weight(.heavy)).foregroundStyle(Color.ink).contentTransition(.numericText(countsDown: true)).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(l.street).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).lineLimit(2)
+                    Text(l.noNet ? tr("No network. The arrow on the display leads back to the route, CFDash keeps trying.") : l.street).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).lineLimit(l.noNet ? 4 : 2)
                 }
                 Spacer(minLength: 0)
             }
@@ -82,7 +82,7 @@ struct RoutePanel: View {
                 }
             }
         }
-        StylePicker()
+        if !nav.onTour { StylePicker() }
         if let p = nav.packing { ProgressView(tr("Storing the map of the route"), value: Double(p.done), total: Double(max(1, p.total))).font(.footnote).padding(.horizontal, 4) }
     }
 
@@ -258,14 +258,5 @@ struct TileFace: View {
             Text(text).font(.footnote.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
         }
         .foregroundStyle(color).frame(maxWidth: .infinity, minHeight: 84).padding(.horizontal, 4).surface(20)
-    }
-}
-
-struct StylePicker: View {
-    @EnvironmentObject private var nav: Navigator
-    var body: some View {
-        Picker(tr("Route type"), selection: $nav.style) { ForEach(RouteStyle.allCases) { Text($0.title).tag($0) } }
-            .pickerStyle(.segmented)
-            .onChange(of: nav.style) { nav.replan() }
     }
 }

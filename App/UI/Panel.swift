@@ -24,6 +24,7 @@ struct Panel: View {
                 case .search: SearchPanel().transition(.morph)
                 case .place: PlacePanel().transition(.morph)
                 case .route: RoutePanel(space: space).transition(.morph)
+                case .plan(let p): PlanPanel(place: p).id(p).transition(.morph)
                 case .ride(let id):
                     if let r = rides.rides.first(where: { $0.id == id }) { RidePanel(ride: r, space: space).id(id).transition(.morph) }
                 }

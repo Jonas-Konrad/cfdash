@@ -73,13 +73,25 @@ struct Route: Codable, Equatable {
 }
 
 enum RouteStyle: String, Codable, CaseIterable, Identifiable {
-    case fast, curvy, noMotorway
+    // The raw values are stored in the settings.
+    case fast, eco, noMotorway, curvy, curviest
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .fast: return tr("Fast")
-        case .curvy: return tr("Twisty")
+        case .fast: return tr("Fastest")
+        case .eco: return tr("Most efficient")
         case .noMotorway: return tr("No motorways")
+        case .curvy: return tr("Twisty")
+        case .curviest: return tr("As twisty as possible")
+        }
+    }
+    var icon: String {
+        switch self {
+        case .fast: return "bolt.fill"
+        case .eco: return "leaf.fill"
+        case .noMotorway: return "road.lanes"
+        case .curvy: return "point.topleft.down.to.point.bottomright.curvepath"
+        case .curviest: return "scribble.variable"
         }
     }
 }
@@ -98,13 +110,20 @@ enum Valhalla {
         var options: [String: Any] = ["use_tolls": avoidTolls ? 0 : 0.5]
         switch style {
         case .fast: options["use_highways"] = 1
-        case .curvy: options["use_highways"] = 0; options["use_curvature"] = 1
+        // Shorter roads win, even if they take a little longer.
+        case .eco: options["use_highways"] = 0.5; options["use_distance"] = 0.4
+        case .curvy, .curviest: options["use_highways"] = 0; options["use_curvature"] = 1
         case .noMotorway: options["use_highways"] = 0
         }
         let last = stops.count - 1
         let locations: [[String: Any]] = stops.enumerated().compactMap { i, s in
             guard let c = s.coord else { return nil }
             var l: [String: Any] = ["lat": c.lat, "lon": c.lon, "type": i == 0 || i == last || !s.via ? "break" : "via"]
+            if let r = s.radius, i > 0, i < last { 
+                // Otherwise the place may end up on a forest track or in a dead end.
+                l["type"] = "through"; l["radius"] = r
+                if r > 500 { l["search_filter"] = ["min_road_class": "tertiary"] }
+            }
             if i == 0, let heading { l["heading"] = Int(heading); l["heading_tolerance"] = 60 }
             return l
         }
@@ -114,6 +133,12 @@ enum Valhalla {
         ]
         if stops.count == 2 { body["alternates"] = 2 }
         return body
+    }
+
+    /// Turn instructions for a given line.
+    static func traceBody(_ line: [Coord]) -> [String: Any] {
+        ["encoded_polyline": Geo.encodePolyline(line), "costing": "motorcycle", "shape_match": "map_snap",
+         "language": language, "units": Units.miles ? "miles" : "kilometers", "turn_lanes": true]
     }
 
     static func parse(_ data: Data) -> [Route] {
@@ -179,20 +204,27 @@ enum Valhalla {
 
     static func limitBody(_ shape: ArraySlice<Coord>) -> [String: Any] {
         ["encoded_polyline": Geo.encodePolyline(Array(shape)), "costing": "motorcycle", "shape_match": "walk_or_snap",
-         "filters": ["action": "include", "attributes": ["edge.speed_limit", "edge.begin_shape_index", "edge.end_shape_index", "shape"]]]
+         "filters": ["action": "include", "attributes": ["edge.speed_limit", "edge.speed", "edge.density", "edge.begin_shape_index", "edge.end_shape_index", "shape"]]]
     }
 
     /// Maps the limits in the answer back to our own route by the nearest points.
     static func applyLimits(_ data: Data, to limits: inout [UInt8], shape: [Coord], range: Range<Int>) {
+        var pace: [UInt8] = []
+        applyLimits(data, to: &limits, pace: &pace, shape: shape, range: range)
+    }
+
+    /// Also fills the legal speed for rating bends: the limit, otherwise the usual speed of the road.
+    static func applyLimits(_ data: Data, to limits: inout [UInt8], pace: inout [UInt8], shape: [Coord], range: Range<Int>) {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let edges = root["edges"] as? [[String: Any]], let text = root["shape"] as? String else { return }
         let matched = Geo.decodePolyline(text)
         guard matched.count > 1 else { return }
-        var perPoint = [UInt8](repeating: 0, count: matched.count)
+        var perPoint = [(limit: UInt8, pace: UInt8)](repeating: (0, 0), count: matched.count)
         for e in edges {
             guard let a = e["begin_shape_index"] as? Int, let b = e["end_shape_index"] as? Int, a >= 0, a < b, b < matched.count else { continue }
-            let v = limit(e["speed_limit"])
-            for i in a..<b { perPoint[i] = v }
+            let v = limit(e["speed_limit"]), usual = limit(e["speed"]), legal = v == 0 ? usual : v
+            let town = legal > 0 && legal <= 50 && (e["density"] as? Double ?? 0) >= 7
+            for i in a..<b { perPoint[i] = (v, town ? Curves.town : legal) }
         }
         perPoint[matched.count - 1] = perPoint[matched.count - 2]
         var j = 0
@@ -202,7 +234,11 @@ enum Valhalla {
                 let d = Geo.distance(shape[i], matched[k])
                 if d < best.0 { best = (d, k) }
             }
-            if best.0 < 40 { j = best.1; limits[i] = perPoint[j] }
+            if best.0 < 40 {
+                j = best.1
+                limits[i] = perPoint[j].limit
+                if pace.count == shape.count { pace[i] = perPoint[j].pace }
+            }
         }
     }
 

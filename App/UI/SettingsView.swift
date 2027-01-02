@@ -12,6 +12,9 @@ struct SettingsView: View {
     @AppStorage("auto") private var auto = true
     @AppStorage("buttons") private var buttons = true
     @AppStorage("weather") private var weather = true
+    @AppStorage("bends") private var bends = true
+    @AppStorage("bendReport") private var bendReport = false
+    @AppStorage("fuelPress") private var fuelPress = false
     @AppStorage("hideCastMoving", store: Group.store) private var hide = false
     @AppStorage("language", store: Group.store) private var language = ""
     @AppStorage("units") private var units = Units.auto.rawValue
@@ -42,11 +45,13 @@ struct SettingsView: View {
                     Toggle(tr("GPS speed on the map"), isOn: $showSpeed)
                     Toggle(tr("Switch to the map before turns"), isOn: $mapDuringTurn)
                     Toggle(tr("Show rain and ice"), isOn: $weather)
-                } header: { Text(tr("Display")) } footer: { Text(tr("Drop: when it will rain on your way. Snowflake: 3 °C or less, ice is possible. Both come from the weather forecast, not from a sensor.")) }
+                    Toggle(tr("Warn of tight bends"), isOn: $bends)
+                } header: { Text(tr("Display")) } footer: { Text(tr("Drop: when it will rain on your way. Snowflake: 3 °C or less, ice is possible. Both come from the weather forecast, not from a sensor. Bends are estimated from the map and only shown with a route. Gravel, wet roads and mistakes in the map are not known.")) }
                 Section {
                     Toggle(tr("Switch pages with the handlebar buttons"), isOn: $buttons)
+                    Toggle(tr("Press ▲ three times for a fuel stop"), isOn: $fuelPress).disabled(!buttons)
                     NavigationLink(tr("Try the handlebar buttons")) { ButtonsView() }
-                } footer: { Text(tr("Press ▲ twice quickly for the next page, ▼ twice for the previous one. A single press changes the volume as usual. The iPhone has to be connected to the bike over Bluetooth for this.")) }
+                } footer: { Text(tr("Press ▲ twice quickly for the next page, ▼ twice for the previous one. A single press changes the volume as usual. Three times ▲ adds the next fuel station on the way as a stop, three times again removes it. The iPhone has to be connected to the bike over Bluetooth for this.")) }
                 Section {
                     Toggle(tr("Voice guidance"), isOn: $nav.voice)
                     Toggle(tr("Avoid tolls"), isOn: $avoidTolls)
@@ -59,6 +64,10 @@ struct SettingsView: View {
                 Section {
                     Toggle(tr("Hide the mirrored screen while riding"), isOn: $hide)
                 } footer: { Text(tr("Off: The mirrored screen stays visible while riding, for example for routes from other apps. On: It is hidden once you set off and comes back when you stop.")) }
+                Section {
+                    Toggle(tr("Evaluate bends after the ride"), isOn: $bendReport)
+                    NavigationLink(tr("Back up rides")) { BackupView() }
+                } header: { Text(tr("Rides")) } footer: { Text(tr("The evaluation shows the number of bends and the lean angle left and right in every stored ride.")) }
                 Section { NavigationLink(tr("Offline map")) { OfflineView() } }
                 if let r = model.lockResult {
                     Section(tr("Last run in the background")) {
@@ -67,6 +76,7 @@ struct SettingsView: View {
                         LabeledContent(tr("Longest gap"), value: String(format: "%.1f s", r.longestGap))
                     }
                 }
+                if let end = Signature.end { Section { LabeledContent(tr("App runs until"), value: end.formatted(.dateTime.day().month().hour().minute().locale(Language.shared.locale))) } }
                 Section {
                     ShareLink(tr("Share log"), item: LogExport(), preview: SharePreview("CFDash log"))
                 } footer: {
@@ -177,6 +187,37 @@ struct WarnerView: View {
         case .lost: return tr("No answer")
         case .alive where !warner.waiting: return warner.took.map { String(format: tr("Running, answered after %.1f s"), $0) } ?? tr("Running")
         default: return warner.waiting ? tr("Waiting for an answer …") : tr("Not checked yet")
+        }
+    }
+}
+
+struct BackupView: View {
+    @EnvironmentObject private var rides: RideStore
+    @State private var file: URL?
+    @State private var busy = true
+    @State private var choosing = false
+    @State private var result: String?
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent(tr("Rides"), value: "\(rides.rides.count)")
+                if let file { ShareLink(item: file) { Label(tr("Save all rides to a file"), systemImage: "square.and.arrow.up") } } else if busy { ProgressView() }
+            } footer: { Text(tr("For example to the Files app or iCloud Drive. The file contains every route with its start and end, so do not pass it on.")) }
+            Section {
+                Button { choosing = true } label: { Label(tr("Read rides from a file"), systemImage: "square.and.arrow.down") }
+                if let result { Text(result).foregroundStyle(.secondary) }
+            } footer: { Text(tr("Only missing rides are added. Nothing on the iPhone is overwritten.")) }
+        }
+        .navigationTitle(tr("Back up rides"))
+        .task(id: rides.rides.count) { busy = true; file = await rides.backup(); busy = false }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.data]) { r in
+            guard case .success(let url) = r else { return }
+            let scoped = url.startAccessingSecurityScopedResource(), data = try? Data(contentsOf: url)
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            Task {
+                do { result = tr("\(try await rides.restore(data ?? Data())) rides added") } catch { result = tr("This file is not a backup from CFDash.") }
+            }
         }
     }
 }

@@ -14,6 +14,9 @@ struct Country: Equatable, Sendable {
     /// Speed limit signs with a yellow instead of a white ground.
     var yellowSigns: Bool { ["SE", "FI", "IS", "AX"].contains(code) }
 
+    /// Warning signs with a yellow ground.
+    var yellowWarnings: Bool { yellowSigns || ["PL", "GR", "MK"].contains(code) }
+
     enum Shield: Sendable { case blue, green, red, yellow, white }
     enum Road: Sendable { case motorway, main, other }
 

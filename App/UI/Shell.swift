@@ -12,7 +12,11 @@ final class Shell: ObservableObject {
         /// "Ride" uses our own motorcycle symbol.
         var icon: String { ["", "music.note", "person.text.rectangle.fill"][rawValue] }
     }
-    enum Screen: Hashable { case home, search, place, route, ride(Date) }
+    enum Screen: Hashable {
+        case home, search, place, route, ride(Date)
+        /// Comparison of route types, without a place for a round trip.
+        case plan(Place?)
+    }
 
     static let low = PresentationDetent.height(92), mid = PresentationDetent.fraction(0.52)
 

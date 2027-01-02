@@ -169,8 +169,10 @@ final class MapRenderer {
     private func render(_ v: MapView) -> Base? {
         let began = CACurrentMediaTime()
         let version = store.version, side = Self.side, half = Double(side) / 2, k = v.pixelsPerWorld, mid = v.middle
-        guard let ctx = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: Draw.space,
+        let pixels = Int(CGFloat(side) * Draw.detail)
+        guard let ctx = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: Draw.space,
                                   bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+        ctx.scaleBy(x: Draw.detail, y: Draw.detail)
         let p = v.night ? Palette.night : Palette.day
         ctx.setFillColor(p.land)
         ctx.fill(CGRect(x: 0, y: 0, width: side, height: side))

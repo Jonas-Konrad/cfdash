@@ -17,6 +17,7 @@ struct HomePanel: View {
     var body: some View {
         Pane(bar: true) {
             if nav.phase != .idle { RouteCard(space: space) }
+            if Signature.warns(Signature.end), let end = Signature.end { expiry(end) }
             connection
             display
             if spotify.track != nil { MusicBar() }
@@ -31,6 +32,19 @@ struct HomePanel: View {
             cast
         }
         .sheet(isPresented: $scanning) { ScanSheet() }
+    }
+
+    /// With a free Apple ID iOS no longer opens the app after this time.
+    private func expiry(_ end: Date) -> some View {
+        Card {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "hourglass").font(.headline).foregroundStyle(.white).frame(width: 40, height: 40).background(.orange, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("CFDash has to be installed again soon")).font(.headline).foregroundStyle(Color.ink)
+                    Text(tr("The signature ends \(end.formatted(.dateTime.weekday(.wide).hour().minute().locale(Language.shared.locale))). After that the app does not open until it is installed again from the Mac. Your rides stay.")).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+        }
     }
 
     // MARK: Connection

@@ -103,14 +103,15 @@ meter.gps(speed: 0, turnRate: 0, dt: 1, at: 34); for i in 0..<20 { meter.motion(
 check(abs(meter.value) < 1, "standstill \(meter.value)")
 
 // Handlebar buttons
-func press(_ steps: [(Float, Float, Double)]) -> (up: Bool, volume: Float)? {
+func press(_ steps: [(Float, Float, Double)]) -> (up: Bool, count: Int, volume: Float)? {
     var p = Presses(); for s in steps { p.change(from: s.0, to: s.1, at: s.2) }
     return p.settle(at: (steps.last?.2 ?? 0) + 0.5)
 }
 check(press([(0.5, 0.56, 0), (0.56, 0.62, 0.3)]).map { $0.up && $0.volume == 0.5 } == true, "twice louder")
 check(press([(0.5, 0.44, 0), (0.44, 0.38, 0.3)])?.up == false, "twice quieter")
 check(press([(0.5, 0.56, 0)]) == nil && press([(0.5, 0.56, 0), (0.56, 0.5, 0.2)]) == nil, "no double press")
-check(press([(0.5, 0.56, 0), (0.56, 0.62, 0.2), (0.62, 0.68, 0.4)]) == nil && press([(0.5, 0.56, 0), (0.56, 0.62, 2)]) == nil, "holding and slow presses")
+check(press([(0.5, 0.56, 0), (0.56, 0.62, 0.2), (0.62, 0.68, 0.4)]).map { $0.count == 3 && $0.up && $0.volume == 0.5 } == true, "three times louder")
+check(press([(0.5, 0.56, 0), (0.56, 0.62, 0.2), (0.62, 0.68, 0.4), (0.68, 0.74, 0.5)]) == nil && press([(0.5, 0.56, 0), (0.56, 0.62, 2)]) == nil, "holding and slow presses")
 
 // Sign of life from the speed camera app
 let hb = { (s: Double) in Date(timeIntervalSince1970: s) }
@@ -167,4 +168,105 @@ let pass = PassStats([tour, hop])
 check(pass.rides == 2 && pass.days == 1 && pass.meters == 150_000 && pass.longest == 120_000 && pass.leanLeft == 31 && abs(pass.average * 3.6 - 60) < 0.1, "passport \(pass)")
 let stamps = Stamp.all([tour, hop])
 check(stamps.filter(\.done).map(\.title).contains(tr("Day trip")) && stamps.first { $0.title == tr("Summit climber") }?.progress == 0.5 && Stamp.all([]).allSatisfy { !$0.done }, tr("Stamps"))
+
+// Bends: 500 m straight, a right-hand bend with 40 m radius over 90 degrees, 300 m straight, a hairpin to the left with 15 m radius
+func arc(_ l: inout [Coord], _ b: inout Double, radius: Double, turn: Double) {
+    let n = Int(abs(turn) / 6)
+    for _ in 0..<n { b += turn / Double(n); l.append(Geo.move(l.last!, meters: radius * abs(turn) * .pi / 180 / Double(n), bearing: b)) }
+}
+var bendy = [Coord(lat: 49.9, lon: 11.6)], dir = 20.0
+bendy.append(Geo.move(bendy.last!, meters: 500, bearing: dir)); arc(&bendy, &dir, radius: 40, turn: 90)
+bendy.append(Geo.move(bendy.last!, meters: 300, bearing: dir)); arc(&bendy, &dir, radius: 15, turn: -180)
+bendy.append(Geo.move(bendy.last!, meters: 300, bearing: dir))
+let bendList = Bends.find(bendy)
+check(bendList.count == 2 && bendList[0].right && !bendList[1].right && abs(bendList[0].angle - 90) < 15 && bendList[0].grade == .sharp && bendList[1].grade == .hairpin, "bends \(bendList)")
+check(bendList.first.map { abs($0.start - 500) < 30 && abs($0.radius - 40) < 15 } == true, "place and radius")
+check(Bends.find((0..<100).map { Geo.move(muc, meters: Double($0) * 30, bearing: 40) }).isEmpty, "straight road")
+if bendList.count == 2 {
+    let b = bendList[0]
+    check(Bends.ahead(bendList, done: b.start - 100, speed: 25, turns: []).map { $0.bend == b && abs($0.distance - 100) < 1 } == true, "bend ahead")
+    check(Bends.ahead(bendList, done: b.start - 100, speed: 9, turns: []) == nil && Bends.ahead(bendList, done: 0, speed: 25, turns: []) == nil && Bends.ahead(bendList, done: b.start - 100, speed: 25, turns: [b.start + 10]) == nil, "slow, far away or a turn of the route")
+}
+// The same road ridden with a GPS error of up to 3 m
+var rng = 7.0
+func wobble() -> Double { rng = (rng * 137.31 + 11.7).truncatingRemainder(dividingBy: 6); return rng - 3 }
+var gone = Date(timeIntervalSince1970: 1_780_000_000)
+let ridden = Bends.even(bendy).enumerated().filter { $0.offset % 2 == 0 }.map { i, c -> RidePoint in
+    gone += 1.5
+    return RidePoint(c: Geo.move(Geo.move(c, meters: wobble(), bearing: 0), meters: wobble(), bearing: 90), t: gone, v: 13, h: nil, l: (500...580).contains(Double(i) * 10) ? 31 : Double(i) * 10 > 850 && Double(i) * 10 < 930 ? -24 : 1)
+}
+let report = BendReport(ridden)
+check(report.items.count == 2 && report.right.first?.lean == 31 && report.left.first?.lean == 24 && report.best.first?.bend.right == true && BendReport.steps(report.right) == [0, 0, 0, 1], "bend report \(report)")
+check(BendReport([]).items.isEmpty && BendReport(Array(ridden.prefix(4))).items.isEmpty, "ride without bends")
+
+// Rating of roads: the same snake-shaped road counts less at a low limit and not at all in a town
+var snake = [Coord(lat: 49.9, lon: 11.6)], way2 = 0.0
+for k in 0..<12 { arc(&snake, &way2, radius: 80, turn: k % 2 == 0 ? 90 : -90) }
+let flat = (0..<100).map { Geo.move(muc, meters: Double($0) * 30, bearing: 40) }
+func at(_ v: UInt8) -> Double { Curves.share(snake, pace: [UInt8](repeating: v, count: snake.count)) }
+check(Curves.share(snake) > 0.7 && Curves.share(flat) == 0 && Curves.share([]) == 0 && Curves.share([muc]) == 0, "share of bends \(Curves.share(snake))")
+check(at(100) == Curves.share(snake) && at(50) < at(70) && at(70) <= at(100) && at(30) == 0 && at(Curves.town) == 0, "legal speed \(at(30)) \(at(50)) \(at(70))")
+let there = flat + flat.reversed()
+check(Curves.overlap(flat) == 0 && Curves.overlap(snake) < 0.1 && Curves.overlap(there) > 0.35, "roads ridden twice \(Curves.overlap(there))")
+check(Curves.rank(snake, length: 100, wanted: 100) == Curves.rank(snake) && Curves.rank(snake, length: 140, wanted: 100) < Curves.rank(snake), "length of a round trip")
+let ring = Curves.circle(muc, length: 100_000, heading: 90)
+check(ring.count == 3 && Geo.distance(ring[1], Geo.move(muc, meters: 25_465, bearing: 90)) < 300 && ring.reversed() == Curves.circle(muc, length: 100_000, heading: 90, reversed: true), "circle \(ring)")
+check(Curves.scale([(1, 200)], wanted: 120) == 0.6 && Curves.scale([(1, 139), (0.86, 95)], wanted: 120) - 0.93 < 1e-9 && Curves.scale([(1, 139), (0.86, 95)], wanted: 120) > 0.92 && Curves.scale([(1, 500)], wanted: 120) == 0.5, "size of a round trip")
+let sides = Curves.detours(from: muc, to: aug)
+check(sides.count == 8 && sides.allSatisfy { Geo.distance($0, muc) > 10_000 && Geo.distance($0, aug) > 10_000 }, "detours \(sides)")
+// East, then 2 km north into a dead end and back, then on to the east
+let junction = Geo.move(muc, meters: 3000, bearing: 90), dead = Geo.move(junction, meters: 2000, bearing: 0), far = Geo.move(junction, meters: 3000, bearing: 90)
+let trap = [Stop(name: "", coord: muc), Stop(name: "", coord: dead, radius: 2500), Stop(name: "", coord: far)]
+let freed = Curves.straightened(trap, on: [muc, junction, dead, junction, far])
+check(freed?[1].coord.map { Geo.distance($0, junction) < 60 } == true && freed?[1].radius == 100 && Curves.straightened(trap, on: [muc, junction, far]) == nil, "dead end \(String(describing: freed))")
+// The same with a small triangle of roads as the turning point
+let tip = [dead, Geo.move(dead, meters: 60, bearing: 30), Geo.move(dead, meters: 60, bearing: 330), dead]
+check(Curves.straightened(trap, on: [muc, junction] + tip + [junction, far])?[1].coord.map { Geo.distance($0, junction) < 80 } == true, "dead end with a triangle")
+// A turning loop of 900 m through a village
+var village = [dead], vilDir = 270.0
+arc(&village, &vilDir, radius: 143, turn: 354)
+check(Curves.straightened(trap, on: [muc, junction] + village + [dead, junction, far])?[1].coord.map { Geo.distance($0, junction) < 80 } == true, "dead end with a loop")
+// Hairpins with 300 m in between
+var alpine = [muc], alpDir = 0.0
+for k in 0..<8 { alpine.append(Geo.move(alpine.last!, meters: 300, bearing: alpDir)); arc(&alpine, &alpDir, radius: 12, turn: k % 2 == 0 ? 170 : -170) }
+check(Curves.straightened([Stop(name: "", coord: muc), Stop(name: "", coord: alpine[alpine.count / 2], radius: 2500)], on: alpine) == nil, "hairpins are no dead end")
+check(Curves.straightened([Stop(name: "", coord: muc), Stop(name: "", coord: snake[20], radius: 2500)], on: snake) == nil, "bends are no dead end")
+let asked = Valhalla.routeBody(stops: [Stop(name: "", coord: muc), Stop(name: "", coord: aug, radius: 3000), Stop(name: "", coord: muc)], heading: nil, style: .curviest, avoidTolls: false)
+check((asked["locations"] as? [[String: Any]])?[1]["search_filter"] != nil && (asked["locations"] as? [[String: Any]])?.map { $0["type"] as? String } == ["break", "through", "break"], "through an area")
+var lim2 = [UInt8](repeating: 0, count: shape.count), pace2 = lim2
+let roads = "{\"shape\":\(String(data: try! JSONEncoder().encode(enc), encoding: .utf8)!),\"edges\":[{\"begin_shape_index\":0,\"end_shape_index\":20,\"speed_limit\":50,\"density\":9},{\"begin_shape_index\":20,\"end_shape_index\":40,\"speed\":80,\"density\":1}]}"
+Valhalla.applyLimits(Data(roads.utf8), to: &lim2, pace: &pace2, shape: shape, range: 0..<41)
+check(lim2[5] == 50 && pace2[5] == Curves.town && lim2[30] == 0 && pace2[30] == 80, "town and usual speed \(pace2)")
+
+// Tours
+let gpx = "<?xml version=\"1.0\"?><gpx xmlns=\"http://www.topografix.com/GPX/1/1\"><metadata><name>File</name></metadata><wpt lat=\"1\" lon=\"1\"/><trk><name><![CDATA[Alps & more]]></name><trkseg>" + bendy.map { "<trkpt lat=\"\($0.lat)\" lon=\"\($0.lon)\"><ele>5</ele></trkpt>" }.joined() + "</trkseg></trk></gpx>"
+let fromFile = GPX.read(Data(gpx.utf8), name: "x")
+check(fromFile?.name == "Alps & more" && fromFile?.line.first == bendy.first && fromFile?.line.last == bendy.last && abs((fromFile?.length ?? 0) - 1180) < 40, "GPX track \(fromFile?.length ?? 0)")
+check(GPX.read(Data("<gpx><rte><rtept lat=\"48\" lon=\"11\"/><rtept lat=\"48.1\" lon=\"11\"><name>B</name></rtept></rte></gpx>".utf8), name: "Sunday")?.name == "Sunday", "GPX route")
+check(GPX.read(Data("<gpx><wpt lat=\"48\" lon=\"11\"/></gpx>".utf8), name: "") == nil && GPX.read(Data("no xml".utf8), name: "") == nil, "GPX without a way")
+let whole = Route(shape: shape, maneuvers: route.maneuvers, length: 2000, duration: 200, name: "T", limits: route.limits), rest = whole.from(10), lead = Route(line: [Geo.move(shape[10], meters: 500, bearing: 180), Geo.move(shape[10], meters: 100, bearing: 180)], name: "")
+check(rest.shape.count == 31 && abs(rest.length - 1500) < 2 && abs(rest.duration - 150) < 1 && rest.maneuvers.map(\.index) == [10, 30] && rest.limits.count == 31, "rest of a tour")
+let joined = lead.then(rest)
+check(joined.shape.count == 33 && joined.maneuvers.map(\.turn) == [.start, .right, .destination] && joined.maneuvers[1].index == 12 && joined.limits.count == 33 && abs(joined.length - 2000) < 3, "way to the tour \(joined.length)")
+check(whole.nearest(shape[7]).index == 7 && whole.nearest(shape[7], from: 20).index == 20, "closest point")
+var lostAt = RouteTracker(route), off = shape[10]
+for _ in 0..<5 { off = Geo.move(off, meters: 60, bearing: 270); lostAt.update(off, accuracy: 5, speed: 14, heading: 270) }
+check(lostAt.offRoute && lostAt.away.map { abs($0.distance - 300) < 5 && Geo.distance($0.coord, shape[10]) < 10 } == true, "way back \(String(describing: lostAt.away))")
+lostAt.update(shape[11], accuracy: 5, speed: 14, heading: 0)
+check(!lostAt.offRoute && lostAt.away == nil, "back again")
+
+// Backup of the rides
+var t1 = Trip(), t2 = Trip(); t1.start = Date(timeIntervalSinceReferenceDate: 800_000_000.123); t2.start = t1.start + 9000; t1.meters = 5000; t2.meters = 700
+let r1 = Ride(trip: t1, end: t1.start + 600, from: "A", to: "B"), r2 = Ride(trip: t2, end: t2.start + 60)
+let saved = try! RideBackup(items: [.init(ride: r1, points: ridden), .init(ride: r2, points: ridden)]).data(), loaded = try! RideBackup.read(saved)
+check(loaded.items.map(\.ride) == [r1, r2] && loaded.items[0].points == ridden, "backup")
+var longer = r2; longer.end += 100
+check(loaded.news([]).count == 2 && loaded.news([r1]).map(\.ride) == [r2] && loaded.news([r1, longer]).isEmpty, "only missing rides")
+check((try? RideBackup.read(Data(gpx.utf8))) == nil && (try? RideBackup.read(Data())) == nil, "foreign file")
+
+// Signature
+let profile = Data([0x30, 0x82, 0xff]) + Data("<key>CreationDate</key><date>2026-12-27T14:51:00Z</date><key>ExpirationDate</key>\n\t<date>2027-01-03T14:51:00Z</date>".utf8) + Data([0xff])
+let ends = Signature.expiry(profile)
+check(ends == iso.date(from: "2027-01-03T14:51:00Z") && Signature.expiry(Data([1, 2])) == nil, "expiry \(String(describing: ends))")
+check(Signature.warns(ends, now: iso.date(from: "2027-01-02T15:00:00Z")!) && !Signature.warns(ends, now: iso.date(from: "2027-01-02T14:00:00Z")!) && !Signature.warns(nil), "one day before")
 print(failed == 0 ? "ALL TESTS PASSED" : "\(failed) FAILED"); exit(failed == 0 ? 0 : 1)

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import UIKit
 
-/// Simulated ride for testing without a bike: "-demo YES". With "-shots YES" every page is saved as an image.
+/// Simulated ride for testing without a bike: "-demo YES". With "-shots YES" every page is saved as an image,
+/// with "-detail 3" at three times the size for the website.
 @MainActor
 final class Demo {
     private unowned let model: DashModel
@@ -11,6 +12,7 @@ final class Demo {
 
     init(_ m: DashModel) {
         model = m
+        Draw.detail = max(1, CGFloat(UserDefaults.standard.double(forKey: "detail")))
         Task { [self] in await run() }
     }
 
@@ -58,7 +60,7 @@ final class Demo {
         try? await Task.sleep(for: .seconds(14))
         for (name, page, night, free) in [("warm-up", Page.map, false, false), ("map-day", .map, false, false), ("map-night", .map, true, false), ("split-night", .split, true, false),
                                           ("music-night", .music, true, false), ("ride-night", .ride, true, false), ("free", .map, false, true),
-                                          ("split-day", .split, false, false), ("music-day", .music, false, false), ("ride-day", .ride, false, false)] {
+                                          ("split-day", .split, false, false), ("bend-day", .map, false, false), ("bend-ride", .ride, true, false), ("lost", .map, true, false), ("music-day", .music, false, false), ("ride-day", .ride, false, false)] {
             var s = DashHub.shared.current
             s.page = page; s.night = night; s.mapDuringTurn = false; s.showSpeed = page == .map && night
             s.limit = ["map-day": 100, "map-night": 70, "split-night": 120, "ride-night": 60, "ride-day": 70, "split-day": 50][name] ?? 255
@@ -69,11 +71,20 @@ final class Demo {
             if name == "free" { s.toast = tr("New route"); s.toastUntil = .distantFuture }
             s.rainIn = ["map-night": 25, "split-night": 40, "ride-night": 0][name]
             if free { s.tracker = nil }
+            s.bend = name == "bend-day" ? Bend(start: 0, end: 40, angle: -160, radius: 18) : name == "bend-ride" ? Bend(start: 0, end: 40, angle: 70, radius: 40) : nil
+            s.bendIn = 120
+            if name == "lost", var t = s.tracker, let f = s.fix {
+                for i in 1...5 { t.update(Geo.move(f.coord, meters: 300 + Double(i) * 20, bearing: f.course + 60), accuracy: 5, speed: 15, heading: nil) }
+                s.tracker = t
+                s.noNet = true
+            }
             let r = DashRenderer()
             for i in 0..<12 {
                 s.fix = DashHub.shared.current.fix
+                // Beside the route, so that the arrow back can be checked.
+                if name == "lost", let f = s.fix { s.fix?.coord = Geo.move(f.coord, meters: 400, bearing: f.course + 60) }
                 let image = Preview.render(r, s)
-                if i == 11, let d = image?.jpegData(compressionQuality: 0.82) { try? d.write(to: folder.appendingPathComponent("\(name).jpg")) }
+                if i == 11, let d = image?.jpegData(compressionQuality: Draw.detail > 1 ? 0.95 : 0.82) { try? d.write(to: folder.appendingPathComponent("\(name).jpg")) }
                 try? await Task.sleep(for: .milliseconds(200))
             }
         }
@@ -84,7 +95,7 @@ final class Demo {
         for (i, page) in [Page.map, .map, .map, .map, .map, .ride, .ride].enumerated() {
             s.page = page
             let image = Preview.render(r, s)
-            if i == 6, let d = image?.jpegData(compressionQuality: 0.82) { try? d.write(to: folder.appendingPathComponent("fade.jpg")) }
+            if i == 6, let d = image?.jpegData(compressionQuality: Draw.detail > 1 ? 0.95 : 0.82) { try? d.write(to: folder.appendingPathComponent("fade.jpg")) }
             try? await Task.sleep(for: .milliseconds(180))
         }
         try? Data().write(to: folder.appendingPathComponent("done"))

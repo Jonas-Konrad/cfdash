@@ -19,6 +19,44 @@ enum TrafficSign {
         v == 255 ? end(ctx) : number(ctx, Units.limit(v))
     }
 
+    /// Warning sign for a bend (Vienna Convention A1, German sign 103): red triangle with a bent arrow.
+    static func bend(_ ctx: CGContext, _ b: Bend, _ r: CGRect) {
+        ctx.saveGState()
+        defer { ctx.restoreGState() }
+        ctx.translateBy(x: r.minX, y: r.minY)
+        ctx.scaleBy(x: r.width / 120, y: r.height / 106)
+        func triangle(_ inset: CGFloat, _ round: CGFloat, _ c: CGColor) {
+            let p = CGMutablePath(), a = CGPoint(x: 60, y: inset * 2), b = CGPoint(x: 120 - inset * 1.732, y: 104 - inset), d = CGPoint(x: inset * 1.732, y: 104 - inset)
+            p.move(to: CGPoint(x: 60, y: b.y))
+            for (from, to) in [(b, a), (a, d), (d, b)] { p.addArc(tangent1End: from, tangent2End: to, radius: round) }
+            p.closeSubpath()
+            ctx.addPath(p)
+            ctx.setFillColor(c)
+            ctx.fillPath()
+        }
+        triangle(0, 8, Palette.c(0xFFFFFF))
+        triangle(1.5, 7, Palette.c(0xC1121C))
+        triangle(12, 2.5, Country.current.yellowWarnings ? Palette.c(0xFFCD00) : Palette.c(0xFFFFFF))
+        if !b.right { ctx.translateBy(x: 120, y: 0); ctx.scaleBy(x: -1, y: 1) }
+        ctx.setStrokeColor(Palette.c(0x000000))
+        ctx.setLineWidth(8)
+        ctx.setLineJoin(.round)
+        if b.grade == .hairpin {
+            ctx.move(to: CGPoint(x: 49, y: 86))
+            ctx.addLine(to: CGPoint(x: 49, y: 62))
+            ctx.addArc(center: CGPoint(x: 60, y: 62), radius: 11, startAngle: .pi, endAngle: 0, clockwise: false)
+            ctx.addLine(to: CGPoint(x: 71, y: 68))
+            ctx.strokePath()
+            Draw.polygon(ctx, [(60, 67), (82, 67), (71, 84)], Palette.c(0x000000))
+        } else {
+            ctx.move(to: CGPoint(x: 50, y: 86))
+            ctx.addLine(to: CGPoint(x: 50, y: 70))
+            ctx.addQuadCurve(to: CGPoint(x: 64, y: 54), control: CGPoint(x: 50, y: 60))
+            ctx.strokePath()
+            Draw.polygon(ctx, [(57, 45), (76, 46), (68, 64)], Palette.c(0x000000))
+        }
+    }
+
     private static func number(_ ctx: CGContext, _ v: Int) {
         ctx.setStrokeColor(Palette.c(0xC1121C))
         ctx.setLineWidth(15.2)

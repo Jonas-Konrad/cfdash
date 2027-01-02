@@ -6,6 +6,8 @@ struct Stop: Codable, Equatable {
     var coord: Coord?
     /// Pass through only, no stop (dragged via points in Google Maps).
     var via = false
+    /// Only leads the route through this area: any road within this many metres will do.
+    var radius: Int?
 }
 
 /// Reads destinations and routes from shared links of Google Maps, Apple Maps, Waze and geo:.

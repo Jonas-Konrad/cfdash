@@ -18,7 +18,7 @@ struct CFDashApp: App {
                 .environmentObject(model.buttons)
                 .environmentObject(model.warner)
                 .tint(.brand)
-                .onOpenURL { _ in model.takeShared() }
+                .onOpenURL { url in if url.isFileURL { model.open(file: url) } else { model.takeShared() } }
         }
         .onChange(of: phase, initial: true) { _, new in model.phaseChanged(new) }
     }

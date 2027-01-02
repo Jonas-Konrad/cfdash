@@ -112,7 +112,7 @@ final class DashRenderer {
         ctx.clip(to: rect)
         if let t = s.tracker { route(ctx, t, v, p) }
         map.labels(ctx, v, avoid: [CGRect(x: anchor.x - 30, y: anchor.y - 40, width: 60, height: 70),
-                                   s.tracker == nil ? .zero : CGRect(x: 0, y: 0, width: 292, height: 180),
+                                   s.tracker == nil ? .zero : CGRect(x: 0, y: 0, width: 292, height: s.bend == nil ? 180 : 296),
                                    CGRect(x: right - 104, y: 0, width: rect.maxX - right + 104, height: rect.width > 600 ? 290 : 384), CGRect(x: 0, y: 296, width: 300, height: 88),
                                    s.track != nil && rect.width > 600 ? CGRect(x: 488, y: 284, width: 312, height: 100) : .zero])
         rider(ctx, anchor, s.northUp ? mover.heading : 0, p)
@@ -212,10 +212,24 @@ final class DashRenderer {
                 Draw.arrow(ctx, th, CGRect(x: x + 70, y: 138, width: 34, height: 34), p.ink, soft: p.passed)
                 Draw.text(ctx, tr("after \(Format.distanceText(max(20, n.thenDistance)))"), x + 114, 162, size: 18, p.soft)
             }
+        } else if t.offRoute, s.noNet, let a = t.away, let f = s.fix {
+            // No internet: a quiet pointer back to the old route.
+            let d = Format.distance(max(20, a.distance))
+            Draw.card(ctx, CGRect(x: Grid.left, y: Grid.top, width: Grid.card, height: 122), p.panel)
+            back(ctx, CGRect(x: Grid.left + 10, y: Grid.top + 10, width: 68, height: 68), 16, Geo.turn(mover.heading, Geo.bearing(f.coord, a.coord)), p)
+            Draw.value(ctx, d.value, d.unit, 108, 79, size: 52, p, unit: 26)
+            Draw.text(ctx, tr("No network, back to the route"), Grid.left + 14, 123, size: 22, weight: .bold, p.ink, max: Grid.card - 28)
         } else if t.offRoute {
             Draw.card(ctx, CGRect(x: Grid.left, y: Grid.top, width: Grid.card, height: 76), p.panel)
             Draw.text(ctx, tr("New route"), Grid.left + 18, 49, size: 25, weight: .heavy, p.ink)
             Draw.text(ctx, tr("calculating …"), Grid.left + 18, 76, size: 19, p.soft)
+        }
+        if let b = s.bend, !t.offRoute {
+            let r = CGRect(x: Grid.left, y: 196, width: 216, height: 88), d = Format.distance(max(20, s.bendIn))
+            Draw.card(ctx, r, p.panel)
+            TrafficSign.bend(ctx, b, CGRect(x: r.minX + 10, y: r.minY + 10, width: 77, height: 68))
+            Draw.value(ctx, d.value, d.unit, r.minX + 98, r.minY + 45, size: 34, p, unit: 19, max: 104)
+            Draw.text(ctx, Self.word(b), r.minX + 98, r.minY + 70, size: 18, weight: .bold, p.soft, max: 108)
         }
         // Arrival as in the app: time, remainder and the way as a line.
         let r = CGRect(x: Grid.left, y: Grid.bottom - 68, width: Grid.card, height: 68), x = r.minX + 18, end = r.maxX - 18
@@ -223,6 +237,19 @@ final class DashRenderer {
         let w = Draw.text(ctx, Self.time.string(from: now.addingTimeInterval(t.secondsLeft)), x, r.minY + 34, size: 28, weight: .heavy, p.ink)
         Draw.text(ctx, "\(Format.duration(t.secondsLeft)) · \(Format.distanceText(max(20, t.remaining)))", end, r.minY + 33, size: 19, weight: .bold, p.soft, align: .right, max: end - x - w - 12)
         Draw.way(ctx, x, end, r.minY + 51, t.done / max(1, t.done + t.remaining), p)
+    }
+
+    private static func word(_ b: Bend) -> String { b.grade == .hairpin ? tr("Hairpin") : b.grade == .sharp ? tr("Sharp bend") : tr("Bend") }
+
+    /// Arrow towards the route, turned by the direction seen from the rider.
+    private func back(_ ctx: CGContext, _ r: CGRect, _ radius: CGFloat, _ degrees: Double, _ p: Palette) {
+        Draw.box(ctx, r, radius, p.accent)
+        ctx.saveGState()
+        ctx.translateBy(x: r.midX, y: r.midY)
+        ctx.rotate(by: degrees * .pi / 180)
+        ctx.scaleBy(x: r.width / 68, y: r.height / 68)
+        Draw.polygon(ctx, [(0, -24), (18, 18), (0, 9), (-18, 18)], p.onAccent)
+        ctx.restoreGState()
     }
 
     /// Top bar of the pages without a map: navigation on the left, clock and notices on the right.
@@ -240,6 +267,21 @@ final class DashRenderer {
         if s.toastUntil > now, !s.toast.isEmpty {
             Draw.card(ctx, CGRect(x: Grid.left, y: Grid.top, width: right - Grid.left, height: Grid.bar), p.pill)
             Draw.text(ctx, s.toast, Grid.left + 20, 46, size: 22, weight: .bold, Palette.c(0xFFFFFF), max: right - Grid.left - 40)
+            return
+        }
+        let bar = CGRect(x: Grid.left, y: Grid.top, width: right - Grid.left, height: Grid.bar)
+        if let b = s.bend {
+            Draw.card(ctx, bar, p.panel)
+            TrafficSign.bend(ctx, b, CGRect(x: Grid.left + 12, y: Grid.top + 5, width: 38, height: 34))
+            let w = Draw.text(ctx, Format.distanceText(max(20, s.bendIn)), Grid.left + 62, 47, size: 26, weight: .heavy, p.ink)
+            Draw.text(ctx, Self.word(b), Grid.left + 62 + w + Grid.gap, 46, size: 21, p.soft, max: max(20, right - 18 - Grid.left - 62 - w - Grid.gap))
+            return
+        }
+        if s.noNet, let a = s.tracker?.away, let f = s.fix {
+            Draw.card(ctx, bar, p.panel)
+            back(ctx, CGRect(x: Grid.left + 4, y: Grid.top + 4, width: 36, height: 36), 18, Geo.turn(mover.heading, Geo.bearing(f.coord, a.coord)), p)
+            let w = Draw.text(ctx, Format.distanceText(max(20, a.distance)), Grid.left + 50, 47, size: 26, weight: .heavy, p.ink)
+            Draw.text(ctx, tr("No network, back to the route"), Grid.left + 50 + w + Grid.gap, 46, size: 21, p.soft, max: max(20, right - 18 - Grid.left - 50 - w - Grid.gap))
             return
         }
         guard let n = next, let t = s.tracker else {
@@ -318,9 +360,9 @@ final class DashRenderer {
         let key = "\(t.id)-\(Int(r.width))-\(t.cover != nil)"
         if cover?.id != key {
             var small: CGImage?
-            if let c = t.cover, let b = CGContext(data: nil, width: Int(r.width), height: Int(r.height), bitsPerComponent: 8, bytesPerRow: 0, space: Draw.space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) {
+            if let c = t.cover, let b = CGContext(data: nil, width: Int(r.width * Draw.detail), height: Int(r.height * Draw.detail), bitsPerComponent: 8, bytesPerRow: 0, space: Draw.space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) {
                 b.interpolationQuality = .high
-                b.draw(c, in: CGRect(origin: .zero, size: r.size))
+                b.draw(c, in: CGRect(x: 0, y: 0, width: b.width, height: b.height))
                 small = b.makeImage()
             }
             cover = (key, small)

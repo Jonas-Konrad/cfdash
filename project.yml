@@ -10,8 +10,8 @@ settings:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "0.7.0"
-    CURRENT_PROJECT_VERSION: "14"
+    MARKETING_VERSION: "0.8.0"
+    CURRENT_PROJECT_VERSION: "15"
 targets:
   CFDash:
     type: application
@@ -31,6 +31,29 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: cfdash
             CFBundleURLSchemes: [cfdash]
+        LSSupportsOpeningDocumentsInPlace: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: GPX
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.topografix.gpx]
+          - CFBundleTypeName: CFDash
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [net.cfdash.rides]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.topografix.gpx
+            UTTypeDescription: GPX
+            UTTypeConformsTo: [public.xml]
+            UTTypeTagSpecification:
+              public.filename-extension: [gpx]
+              public.mime-type: application/gpx+xml
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: net.cfdash.rides
+            UTTypeDescription: CFDash
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [cfdash]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSCameraUsageDescription: CFDash uses the camera to read the QR code on the display of the bike.

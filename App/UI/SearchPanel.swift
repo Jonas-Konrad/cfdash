@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import MapKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Find a destination: suggestions from Apple Maps, home and recent destinations.
 struct SearchPanel: View {
@@ -9,6 +10,7 @@ struct SearchPanel: View {
     @StateObject private var suggestions = Suggestions()
     @State private var text = ""
     @FocusState private var typing: Bool
+    @State private var choosing = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,6 +31,9 @@ struct SearchPanel: View {
             }
             .scrollDismissesKeyboard(.immediately)
         }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [UTType(filenameExtension: "gpx") ?? .xml, .xml]) { r in
+            if case .success(let url) = r { DashModel.shared.open(file: url) }
+        }
         .onChange(of: text) { suggestions.update(text, near: shell.region) }
         .task {
             guard UserDefaults.standard.string(forKey: "page") == nil else { return }
@@ -45,6 +50,19 @@ struct SearchPanel: View {
         }
         Heading(tr("Route type"))
         StylePicker()
+        Heading(tr("Tours"))
+        ForEach(nav.tours) { t in
+            Button { nav.follow(t) } label: { row("point.topleft.down.to.point.bottomright.curvepath", t.name, "", Format.distanceText(max(20, t.length))) }
+                .buttonStyle(.press)
+                .contextMenu {
+                    Button { nav.follow(t.reversed) } label: { Label(tr("Ride in the other direction"), systemImage: "arrow.uturn.backward") }
+                    Button(role: .destructive) { withAnimation(.glide) { nav.remove(t) } } label: { Label(tr("Remove"), systemImage: "trash") }
+                }
+        }
+        Button { shell.show(.plan(nil), .large) } label: { row("arrow.triangle.2.circlepath", tr("Round trip"), tr("Choose length, direction and type of route"), nil) }.buttonStyle(.press)
+        Button { choosing = true } label: { row("square.and.arrow.down", tr("Import a GPX file"), tr("For example from Kurviger or calimoto"), nil) }.buttonStyle(.press)
+        if case .loading(let t) = nav.phase { Card { HStack(spacing: 12) { ProgressView(); Text(t).font(.headline).foregroundStyle(Color.ink) } } }
+        if case .failed(let t) = nav.phase { Label(t, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(.orange) }
         if !nav.recent.isEmpty {
             Heading(tr("Recent destinations"))
             ForEach(Array(nav.recent.enumerated()), id: \.element.id) { i, p in
@@ -133,11 +151,13 @@ struct PlacePanel: View {
             }
             Pane {
                 if !p.detail.isEmpty { Text(p.detail).font(.body).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4) }
+                Button { shell.show(.plan(p), Shell.mid) } label: { HStack { Image(systemName: "arrow.triangle.branch"); Text(tr("Compare routes")) }.frame(maxWidth: .infinity) }.buttonStyle(.main)
                 StylePicker()
                 Button { nav.go(p) } label: {
-                    HStack { if case .loading = nav.phase { ProgressView().tint(Color.onInk) } else { Image(systemName: "arrow.triangle.turn.up.right.diamond.fill") }; Text(tr("Send route to display")) }.frame(maxWidth: .infinity)
+                    HStack { if case .loading = nav.phase { ProgressView() } else { Image(systemName: "arrow.triangle.turn.up.right.diamond.fill") }; Text(tr("Send route to display")) }
+                        .font(.headline).foregroundStyle(Color.ink).frame(maxWidth: .infinity, minHeight: 48).background(Color.lavender, in: Capsule())
                 }
-                .buttonStyle(.main)
+                .buttonStyle(.press)
                 if case .failed(let t) = nav.phase { Label(t, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(.orange) }
                 HStack(spacing: 10) {
                     if nav.live != nil { Tile(icon: "plus", text: tr("Add as a stop")) { nav.addStop(p) } }

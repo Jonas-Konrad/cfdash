@@ -12,11 +12,11 @@ struct RootView: View {
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .topTrailing) {
-                AppleMap(hits: shell.hits, selected: $shell.selected, routes: shell.track.isEmpty ? nav.routes : [], chosen: nav.selected, focus: shell.focus,
-                         style: shell.look, track: shell.track, scrub: shell.scrub, live: nav.live,
+                AppleMap(hits: shell.hits, selected: $shell.selected, routes: planning ? nav.planRoutes : shell.track.isEmpty ? nav.routes : [], chosen: planning ? nav.planChoice : nav.selected, focus: shell.focus,
+                         style: shell.look, track: shell.track, scrub: shell.scrub, live: planning ? nil : nav.live,
                          parked: model.state == .connected ? nil : model.parked?.coord, following: $shell.following,
                          inset: shell.detent == Shell.low ? 92 : g.size.height * 0.52,
-                         onRoute: { nav.choose($0) }, onRegion: { shell.region = $0 })
+                         onRoute: { if planning { nav.pick($0) } else { nav.choose($0) } }, onRegion: { shell.region = $0 })
                     .ignoresSafeArea()
                     .accessibilityLabel(tr("Map"))
                 tools.padding(.trailing, 14).padding(.top, 6)
@@ -33,13 +33,20 @@ struct RootView: View {
         .onChange(of: shell.selected) { _, new in
             if new != nil, shell.screen != .place { shell.show(.place) } else if new == nil, shell.hits.isEmpty, !shell.busy, shell.screen == .place { shell.show(.home) }
         }
+        .onChange(of: shell.screen) { old, new in
+            // The comparison only runs while its view is open.
+            if case .plan = old { nav.endCompare() }
+            if case .plan = new { shell.hits = []; shell.selected = nil; shell.following = false }
+        }
         .onChange(of: nav.phase) { old, new in
             // A new route opens its view, and closing it returns.
-            if case .loading = old, new == .active, shell.screen == .place || shell.screen == .search { shell.hits = []; shell.selected = nil; shell.show(.route, Shell.mid) }
+            if case .loading = old, new == .active, nav.onTour || shell.screen == .place || shell.screen == .search { shell.hits = []; shell.selected = nil; shell.show(.route, Shell.mid) }
             if new == .idle, shell.screen == .route { shell.home() }
         }
         .task { await tests() }
     }
+
+    private var planning: Bool { if case .plan = shell.screen { return true }; return false }
 
     /// Vertical glass bar at the top right.
     private var tools: some View {
@@ -91,6 +98,11 @@ struct RootView: View {
         case "ride-large": shell.show(ride(), .large)
         case "search": shell.show(.search, .large)
         case "settings": shell.settings = true
+        case "plan", "loop":
+            // The comparison takes a while, so the picture waits for it.
+            let goal = Place(name: "Bolzano", detail: "", coord: Coord(lat: 46.4983, lon: 11.3548))
+            shell.show(.plan(page == "plan" ? goal : nil), d.bool(forKey: "half") ? Shell.mid : .large)
+            if page == "loop", !d.bool(forKey: "wishes") { nav.compare(.loop(length: 120_000, heading: nil)) }
         case "tour":
             // One pass through all views, so the transitions can be seen in the video.
             for step in 0..<9 {
@@ -157,9 +169,10 @@ struct Preview: View {
     }
 
     nonisolated static func render(_ r: DashRenderer, _ s: DashState) -> UIImage? {
-        guard let c = CGContext(data: nil, width: 800, height: 384, bitsPerComponent: 8, bytesPerRow: 0, space: Draw.space,
+        let w = Int(800 * Draw.detail), h = Int(384 * Draw.detail)
+        guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: Draw.space,
                                 bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
-        r.draw(c, width: 800, height: 384, state: s)
+        r.draw(c, width: w, height: h, state: s)
         return c.makeImage().map { UIImage(cgImage: $0) }
     }
 }

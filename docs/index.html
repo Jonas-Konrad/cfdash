@@ -64,7 +64,7 @@ ul{margin:20px 0 0;padding:0 0 0 20px}ul li{padding:0;margin-bottom:10px}
 pre{margin:14px 0 0;padding:16px;border-radius:12px;background:light-dark(#0b1024,#1b2344);color:#e8ecff;overflow-x:auto;font:14px/1.6 ui-monospace,Menlo,monospace}
 footer{font-size:15px}footer p{max-width:62em;margin-bottom:12px}
 @media(max-width:860px){.top,.split{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.phones{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:520px){.facts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.facts{grid-template-columns:minmax(0,1fr)}nav a[href="#europe"]{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -78,7 +78,7 @@ footer{font-size:15px}footer p{max-width:62em;margin-bottom:12px}
 <div class="btns"><a class="btn" href="https://github.com/Jonas-Konrad/cfdash">Get the code</a><a class="btn line" href="#build">How to install</a></div>
 </div>
 <div>
-<div class="tft"><img id="shot" src="img/display-map-day.jpg" width="800" height="384" alt="Map with route, next turn and speed limit on the display"></div>
+<div class="tft"><img id="shot" src="img/display-map-day.jpg" width="1600" height="768" alt="Map with route, next turn and speed limit on the display"></div>
 <div class="pick" id="pick" role="group" aria-label="Page on the display"></div>
 </div>
 </div>
@@ -87,11 +87,14 @@ footer{font-size:15px}footer p{max-width:62em;margin-bottom:12px}
 <main>
 <section class="band" id="app"><div class="in">
 <h2>Plan on the iPhone, ride with the display</h2>
-<p class="lead">Search in the app or share a route from Google Maps or Apple Maps. CFDash remembers your rides, colours them by lean angle and keeps them on your iPhone.</p>
+<p class="lead">Compare five kinds of routes before you start, from the fastest to as twisty as possible. Or let CFDash suggest a round trip from where you are.</p>
 <div class="phones" id="phones"></div>
 <div class="facts">
 <div><h3>Keeps running when locked</h3><p>CFDash draws the picture itself, so no screen has to stay on.</p></div>
-<div><h3>Twisty routes</h3><p>Fast, twisty or without motorways, with lanes, limits and voice.</p></div>
+<div><h3>Navigation</h3><p>Lanes, speed limits and voice. Without a network, an arrow leads you back to the route.</p></div>
+<div><h3>Warning before tight bends</h3><p>A sign on the display, estimated from the map. You can switch it off.</p></div>
+<div><h3>Tours from other apps</h3><p>Import a GPX file, share a route from Google Maps or ride one of your own rides again.</p></div>
+<div><h3>Your rides</h3><p>Coloured by lean angle, kept on your iPhone, with a backup of all rides in one file.</p></div>
 <div><h3>Handlebar buttons</h3><p>Press ▲ or ▼ twice to change the page, without touching the iPhone.</p></div>
 <div><h3>Rain, ice and fuel</h3><p>Warns before rain and near freezing, finds fuel along the route.</p></div>
 <div><h3>Starts by itself</h3><p>A Shortcuts automation connects as soon as the bike’s Wi-Fi appears.</p></div>
@@ -105,7 +108,7 @@ footer{font-size:15px}footer p{max-width:62em;margin-bottom:12px}
 <p style="margin-top:14px;max-width:36em">Cross the Channel and the display changes to miles, mph and left-hand roundabouts. Signs and road numbers take the local colours. The app speaks English and German, and a new language is one text file.</p>
 <div class="signs" id="signs"></div>
 </div>
-<div class="tft"><img src="img/display-gb.jpg" width="800" height="384" loading="lazy" alt="The same display with miles and mph"></div>
+<div class="tft"><img src="img/display-gb.jpg" width="1600" height="768" loading="lazy" alt="The same display with miles and mph"></div>
 </div></section>
 
 <section class="band" id="build"><div class="in split" style="align-items:start">
@@ -129,7 +132,7 @@ CFDASH_BUNDLE_ID = com.example.mydash</pre></li>
 <h2>Good to know</h2>
 <ul>
 <li><b>Tested on the 675SR-R.</b> Other CFMOTO models that connect with a QR code should work. If you try one, please report how it went.</li>
-<li>Handlebar buttons, lean angle, screen mirroring and long rides with a locked iPhone still need more testing on the road.</li>
+<li>Handlebar buttons, lean angle, screen mirroring and long rides with a locked iPhone still need more testing on the road. So do the functions new in 0.8.0: route comparison, round trips, GPX tours and the bend warning.</li>
 <li>iPhone with iOS 17 or later. There is no Android version.</li>
 <li>The bike sends no engine data over this connection, so there is no rpm, fuel level or tyre pressure.</li>
 <li>Routes do not know live traffic.</li>
@@ -149,12 +152,12 @@ CFDASH_BUNDLE_ID = com.example.mydash</pre></li>
 </div></footer>
 <script>
 {
-const pages=[["Map","map-day","Map with route, next turn and speed limit"],["Map at night","map-night","The map in night colours"],["Map and music","split-night","Map on the left, music on the right"],["Music","music-day","Album cover and title"],["Ride data","ride-day","Lean angle, distance and altitude"]];
+const pages=[["Map","map-day","Map with route, next turn and speed limit"],["Night","map-night","The map in night colours"],["Map and music","split-night","Map on the left, music on the right"],["Music","music-day","Album cover and title"],["Bends","bend-day","Map with a warning sign before a tight bend"],["Ride data","ride-day","Lean angle, distance and altitude"]];
 const pick=document.getElementById("pick"),shot=document.getElementById("shot");
 pick.innerHTML=pages.map((p,i)=>`<button aria-pressed="${!i}">${p[0]}</button>`).join("");
 pick.onclick=e=>{const b=e.target.closest("button");if(!b)return;const all=[...pick.children];all.forEach(x=>x.setAttribute("aria-pressed",x===b));const p=pages[all.indexOf(b)];shot.src=`img/display-${p[1]}.jpg`;shot.alt=p[2]+" on the display"};
-const phones=[["start","Ride","Start, connect and see the next turn"],["route","Route","Weather, climbs and fuel on the way"],["ride","Lean angle","Every ride as a coloured line"],["pass","Passport","Your year on two wheels"]];
-document.getElementById("phones").innerHTML=phones.map(p=>`<figure><img src="img/app-${p[0]}.jpg" width="603" height="1311" loading="lazy" alt="${p[1]} in the app"><figcaption><b>${p[1]}</b>${p[2]}</figcaption></figure>`).join("");
+const phones=[["loop","Round trip","You choose length and direction"],["plan","Compare routes","Time, distance and share of bends"],["ride","Lean angle","Every ride as a coloured line"],["pass","Passport","Your year on two wheels"]];
+document.getElementById("phones").innerHTML=phones.map(p=>`<figure><img src="img/app-${p[0]}.jpg" width="900" height="1957" loading="lazy" alt="${p[1]} in the app"><figcaption><b>${p[1]}</b>${p[2]}</figcaption></figure>`).join("");
 const limit=(n,g)=>`<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="59" fill="${g}"/><circle cx="60" cy="60" r="49" fill="none" stroke="#c8102e" stroke-width="18"/><text x="60" y="79" text-anchor="middle" font-family="Barlow,Arial" font-weight="700" font-size="52" fill="#111">${n}</text></svg>`;
 const road=(t,g,c)=>`<svg viewBox="0 0 150 120" aria-hidden="true"><rect x="3" y="26" width="144" height="68" rx="10" fill="${g}" stroke="#fff" stroke-width="5"/><text x="75" y="77" text-anchor="middle" font-family="Barlow,Arial" font-weight="700" font-size="46" fill="${c}">${t}</text></svg>`;
 document.getElementById("signs").innerHTML=[["Italy",limit(90,"#fff")],["Sweden",limit(90,"#ffcd00")],["UK, mph",limit(60,"#fff")],["Germany",road("B 2","#f2c41a","#111")],["France",road("A 6","#c4262e","#fff")]].map(s=>`<figure>${s[1]}<figcaption>${s[0]}</figcaption></figure>`).join("");

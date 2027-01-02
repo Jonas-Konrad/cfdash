@@ -4,7 +4,7 @@ import MediaPlayer
 import UIKit
 
 /// Handlebar buttons: the display sends ▲ and ▼ to the iPhone as Bluetooth volume changes. CFDash only listens,
-/// Spotify keeps playing. Two short presses of ▲ or ▼ switch the page, then the old volume is restored.
+/// Spotify keeps playing. Two short presses of ▲ or ▼ switch the page, three of ▲ can add a fuel stop, then the old volume is restored.
 /// How the display reports the buttons was first described by the motolink-cfmoto project.
 @MainActor
 final class Buttons: ObservableObject {
@@ -12,6 +12,9 @@ final class Buttons: ObservableObject {
 
     @Published private(set) var events: [Event] = []
     var onStep: ((Int) -> Void)?
+    /// Triple press of ▲, only if switched on in the settings.
+    var onFuel: (() -> Void)?
+    private var triple: Bool { UserDefaults.standard.bool(forKey: "fuelPress") }
     private(set) var active = false
     private var player: AVAudioPlayer?
     private var watch: NSKeyValueObservation?
@@ -81,6 +84,13 @@ final class Buttons: ObservableObject {
 
     private func settle() {
         guard active, let p = presses.settle(at: Date().timeIntervalSinceReferenceDate) else { return }
+        if p.count == 3 {
+            guard p.up, triple else { return }
+            note(tr("▲▲▲ fuel station"))
+            set(p.volume)
+            onFuel?()
+            return
+        }
         note(p.up ? tr("▲▲ next page") : tr("▼▼ previous page"))
         set(p.volume)
         onStep?(p.up ? 1 : -1)

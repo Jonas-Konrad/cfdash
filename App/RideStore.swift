@@ -2,18 +2,6 @@
 import CoreLocation
 import Foundation
 
-/// `l` is the largest lean since the previous point, positive to the right. Older rides do not have it.
-struct RidePoint: Codable { var c: Coord; var t: Date; var v: Double; var h: Double?; var l: Double? }
-
-struct Ride: Codable, Identifiable {
-    var trip: Trip
-    var end: Date
-    var from: String?
-    var to: String?
-    var name: String { [from, to].compactMap { $0 }.isEmpty ? tr("Ride") : from == to ? tr("Loop from \(from ?? "")") : "\(from ?? "?") → \(to ?? "?")" }
-    var id: Date { trip.start }
-}
-
 /// Records rides. Everything stays on the iPhone until you share a ride yourself.
 @MainActor
 final class RideStore: ObservableObject {
@@ -175,6 +163,35 @@ final class RideStore: ObservableObject {
             at = b
         }
         return out
+    }
+
+    /// All rides in one compressed file.
+    func backup() async -> URL? {
+        finish()
+        let list = rides.map { ($0, file($0)) }
+        return await Task.detached {
+            let items = list.compactMap { r, f in (try? JSONDecoder().decode([RidePoint].self, from: Data(contentsOf: f))).map { RideBackup.Item(ride: r, points: $0) } }
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("CFDash-\(Date().formatted(.iso8601.year().month().day())).cfdash")
+            guard !items.isEmpty, let d = try? RideBackup(items: items).data(), (try? d.write(to: url, options: .atomic)) != nil else { return nil }
+            return url
+        }.value
+    }
+
+    /// Adds the rides of a backup. Nothing on the iPhone is overwritten by older data. Returns the number of new rides.
+    func restore(_ d: Data) async throws -> Int {
+        finish()
+        let b = try await Task.detached { try RideBackup.read(d) }.value
+        let new = b.news(rides).filter { $0.ride.id != trip.start }
+        for i in new {
+            try JSONEncoder().encode(i.points).write(to: file(i.ride), options: .atomic)
+            rides.removeAll { $0.id == i.ride.id }
+            rides.append(i.ride)
+            outlines[i.ride.id] = nil
+        }
+        rides.sort { $0.trip.start > $1.trip.start }
+        index()
+        logLine("[RIDES] backup read: \(b.items.count) rides, \(new.count) new")
+        return new.count
     }
 
     private func index() { try? JSONEncoder().encode(rides).write(to: folder.appendingPathComponent("rides.json"), options: .atomic) }

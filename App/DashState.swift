@@ -56,6 +56,11 @@ struct DashState {
     var fix: Fix?
     var tracker: RouteTracker?
     var destination = ""
+    /// Off the route without internet.
+    var noNet = false
+    /// Tight bend shortly ahead, with its distance.
+    var bend: Bend?
+    var bendIn = 0.0
     var track: Track?
     var limit: UInt8 = 0
     var street = ""

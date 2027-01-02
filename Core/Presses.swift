@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import Foundation
 
-/// Detects the double press of a handlebar button. The display reports ▲ and ▼ only as volume changes.
-/// Exactly two steps in the same direction in quick succession count as a double press, a single press
+/// Detects the double and triple press of a handlebar button. The display reports ▲ and ▼ only as volume changes.
+/// Exactly two or three steps in the same direction in quick succession count, a single press
 /// or holding the button stays normal volume.
 struct Presses {
     static let window = 0.6
@@ -15,10 +15,10 @@ struct Presses {
         list.append((new > old, t))
     }
 
-    /// Call after a short pause. Returns the direction and the previous volume.
-    mutating func settle(at t: Double) -> (up: Bool, volume: Float)? {
+    /// Call after a short pause. Returns the direction, the number of presses and the previous volume.
+    mutating func settle(at t: Double) -> (up: Bool, count: Int, volume: Float)? {
         guard let l = list.last, t - l.at >= Self.window * 0.75 else { return nil }
         defer { list = [] }
-        return list.count == 2 && list[0].up == list[1].up ? (l.up, before) : nil
+        return (2...3).contains(list.count) && list.allSatisfy { $0.up == l.up } ? (l.up, list.count, before) : nil
     }
 }

@@ -13,16 +13,18 @@ CFDash draws the picture itself and sends it over the bike's own Wi-Fi, so there
 ## What it does
 
 - **Four pages on the display:** map, map and music, music, ride data. Switch them with a double press of ▲ or ▼ on the handlebar, the Action button or Siri.
-- **Navigation:** fast, twisty or without motorways, with lane guidance, speed limits, voice and automatic rerouting. Search with Apple Maps in the app, or share a route from Google Maps or Apple Maps to CFDash.
-- **Ride data:** lean angle, speed, distance and altitude. Every ride is stored on the iPhone and can be exported as GPX.
+- **Navigation:** fastest, most efficient, without motorways, twisty or as twisty as possible, compared before the ride by time, distance and share of bends, with lane guidance, speed limits, voice and automatic rerouting. Without a network an arrow leads back to the route. Search with Apple Maps in the app, or share a route from Google Maps or Apple Maps to CFDash.
+- **Tours:** round trips from your position with a length and direction of your choice, import GPX files from other apps or ride one of your own rides again.
+- **Bend warning:** a sign on the display before tight bends of the route, estimated from the map.
+- **Ride data:** lean angle, speed, distance and altitude. Every ride is stored on the iPhone and can be exported as GPX, all together as a backup. Optional: an evaluation of all bends.
 - **On the way:** rain and ice warning, fuel stations along the route, elevation profile, offline map.
 - **Music:** cover, title and controls for Spotify (needs Spotify Premium and your own free client ID, the app explains how).
 - **Screen mirroring:** shows any other app on the display while the iPhone is unlocked.
 - **Starts by itself:** with a Shortcuts automation as soon as the iPhone joins the bike's Wi-Fi. It can start your speed camera app too and shows whether that app is still running.
 
-| Ride | Route | Lean angle | Passport |
+| Round trip | Compare routes | Lean angle | Passport |
 |---|---|---|---|
-| ![Ride](docs/img/app-start.jpg) | ![Route](docs/img/app-route.jpg) | ![A stored ride](docs/img/app-ride.jpg) | ![Passport](docs/img/app-pass.jpg) |
+| ![Round trip](docs/img/app-loop.jpg) | ![Comparing routes](docs/img/app-plan.jpg) | ![A stored ride](docs/img/app-ride.jpg) | ![Passport](docs/img/app-pass.jpg) |
 
 ## Made for Europe
 
@@ -44,7 +46,7 @@ Something is wrong in your country? Everything about signs and shields is in [`C
 | CFMOTO 675SR-R (display CFDL16, 800 × 386) | Tested on the real bike |
 | Other CFMOTO models that connect to the phone with a QR code (MotoPlay / EasyConnect) | Should work, not tested. Displays with another shape show the picture centred with black bars. |
 
-Still to be confirmed on the road, also on the 675SR-R: handlebar buttons, lean angle, screen mirroring and long rides with a locked iPhone. So far these ran in the simulator and at a standstill.
+Still to be confirmed on the road, also on the 675SR-R: handlebar buttons, lean angle, screen mirroring and long rides with a locked iPhone. So far these ran in the simulator and at a standstill. The functions new in 0.8.0 (route comparison, round trips, GPX tours, the way back without a network and the bend warning) have only run in the simulator.
 
 If you try another model, please [tell us](../../issues) whether it works. The iPhone needs iOS 17 or later.
 

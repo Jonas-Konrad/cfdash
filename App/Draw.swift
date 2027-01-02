@@ -53,6 +53,9 @@ enum Draw {
         return unit.isEmpty ? w : w + size * 0.12 + text(ctx, unit, x + w + size * 0.12, baseline, size: small, weight: .bold, p.soft)
     }
 
+    /// Above 1 only for sharp pictures for the website ("-detail 3"), never on the bike.
+    static var detail: CGFloat = 1
+
     private static var bikes: [String: CGImage] = [:]
     private static let bikeLock = NSLock()
     /// Motorcycle symbol, rendered once per colour at double size.
@@ -62,7 +65,7 @@ enum Draw {
         defer { bikeLock.unlock() }
         if bikes[key] == nil, let i = UIImage(named: "Motorcycle")?.withTintColor(UIColor(cgColor: color), renderingMode: .alwaysOriginal) {
             let f = UIGraphicsImageRendererFormat()
-            f.scale = 2
+            f.scale = 2 * detail
             bikes[key] = UIGraphicsImageRenderer(size: size, format: f).image { _ in i.draw(in: CGRect(origin: .zero, size: size)) }.cgImage
         }
         if let i = bikes[key] { image(ctx, i, CGRect(x: m.x - size.width / 2, y: m.y - size.height / 2, width: size.width, height: size.height)) }

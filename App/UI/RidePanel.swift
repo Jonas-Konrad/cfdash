@@ -6,6 +6,9 @@ import SwiftUI
 struct RidePanel: View {
     @EnvironmentObject private var shell: Shell
     @EnvironmentObject private var rides: RideStore
+    @EnvironmentObject private var nav: Navigator
+    @AppStorage("bendReport") private var wanted = false
+    @State private var report: BendReport?
     let ride: Ride
     var space: Namespace.ID
     @State private var samples: [Sample] = []
@@ -43,6 +46,7 @@ struct RidePanel: View {
                     }
                 }
                 if samples.count > 2 { curve }
+                if wanted, let report { BendCard(report: report) { i in play?.cancel(); play = nil; focus(i) } }
                 LeanCard(left: ride.trip.leanLeft, right: ride.trip.leanRight)
                 Card {
                     HStack {
@@ -50,6 +54,13 @@ struct RidePanel: View {
                         Stat(value: "\(Int(ride.trip.climb.rounded()))", unit: "m", label: tr("Climb"))
                         Stat(value: Format.duration(max(60, ride.end.timeIntervalSince(ride.trip.start) - ride.trip.moving)), label: tr("Breaks"))
                     }
+                }
+                if points.count > 10 {
+                    Button { nav.follow(Tour(name: ride.name, line: GPX.thin(points.map(\.c)))) } label: {
+                        HStack { if case .loading = nav.phase { ProgressView() } else { Image(systemName: "arrow.triangle.turn.up.right.diamond.fill") }; Text(tr("Ride this again")) }
+                            .font(.headline).foregroundStyle(Color.ink).frame(maxWidth: .infinity, minHeight: 50).surface(25)
+                    }
+                    .buttonStyle(.press)
                 }
                 HStack(spacing: 10) {
                     if let picture { ShareLink(item: picture) { TileFace(icon: "photo", text: tr("Share image")) }.buttonStyle(.press) }
@@ -113,6 +124,14 @@ struct RidePanel: View {
         if let s = samples.min(by: { abs($0.km - km) < abs($1.km - km) }), points.indices.contains(s.id) { shell.scrub = points[s.id].c }
     }
 
+    /// Shows a bend of the report on the map and in the chart.
+    private func focus(_ i: BendReport.Item) {
+        guard points.indices.contains(i.point) else { return }
+        kind = .lean
+        at = samples.min { abs($0.id - i.point) < abs($1.id - i.point) }?.km
+        shell.scrub = points[i.point].c
+    }
+
     /// Plays the whole ride in about 14 seconds.
     private func replay() {
         if let p = play { p.cancel(); play = nil; return }
@@ -140,6 +159,7 @@ struct RidePanel: View {
         let step = max(1, all.count / 300)
         samples = all.filter { $0.id % step == 0 }
         shell.track = points
+        if wanted { let p = points; report = await Task.detached { BendReport(p) }.value }
         file = rides.gpx(ride)
         let line = await rides.lines([ride])
         picture = SharePoster.make(name: tr("Ride"), lines: line, over: ride.trip.start.formatted(.dateTime.day().month(.wide).year().locale(Language.shared.locale)), title: ride.name,

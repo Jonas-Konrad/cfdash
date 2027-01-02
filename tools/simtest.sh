@@ -1,9 +1,11 @@
 #!/bin/bash
 # Builds the app for the simulator, takes screenshots and lets it send pictures to a simulated CFMOTO display on a simulated ride.
 # Needs a Mac with Xcode and xcodegen. Results are in build/result.
+# "tools/simtest.sh web" only makes the sharp pictures for the website and leaves the tests out.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-OUT=build/result; mkdir -p "$OUT"
+WEB=; [ "${1:-}" = web ] && WEB=1
+OUT=build/result${WEB:+-web}; mkdir -p "$OUT"
 python3 tools/check_strings.py
 swiftc -swift-version 5 -o build/logic Core/*.swift Shared/*.swift tests/main.swift && build/logic | tail -3
 xcodegen generate
@@ -35,11 +37,26 @@ pages() {
   [ -f "$DATA/done" ] || { echo "no display images for $n"; exit 1; }
   for f in "$DATA"/*.jpg; do cp "$f" "$OUT/display-$n-$(basename "$f")"; done
 }
+if [ -n "$WEB" ]; then
+  xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 || true
+  pages en "${EN[@]}" -detail 3; pages gb "${GB[@]}" -detail 3
+  web() { local n=$1; shift; xcrun simctl launch --terminate-running-process "$UDID" "$ID" "${EN[@]}" "$@"; sleep "${WAIT:-12}"; xcrun simctl io "$UDID" screenshot "$OUT/app-$n.png"; }
+  for v in start route ride pass; do web $v -view $v; done
+  web bends -view ride-large -bendReport YES
+  WAIT=75 web plan -view plan
+  WAIT=100 web loop -view loop -half YES
+  ls -l "$OUT"; exit 0
+fi
 pages en "${EN[@]}"; pages de "${DE[@]}"; pages gb "${GB[@]}"
 
 shot() { local n=$1; shift; xcrun simctl launch --terminate-running-process "$UDID" "$ID" "$@"; sleep "${WAIT:-10}"; xcrun simctl io "$UDID" screenshot "$OUT/app-$n.png"; }
 for v in small start large route route-large ride ride-large music pass search settings follow; do shot $v "${EN[@]}" -view $v; done
+shot bends "${EN[@]}" -view ride-large -bendReport YES
 for v in large route-large pass; do shot bottom-$v "${EN[@]}" -view $v -bottom YES; done
+WAIT=60 shot plan "${EN[@]}" -view plan
+WAIT=60 shot plan-map "${DE[@]}" -view plan -half YES
+WAIT=90 shot loop "${DE[@]}" -view loop
+shot loop-wishes "${EN[@]}" -view loop -wishes YES
 shot fuel "${EN[@]}" -find "Fuel station"
 for v in start route-large ride pass settings; do shot de-$v "${DE[@]}" -view $v; done
 for v in route-large ride pass; do shot gb-$v "${GB[@]}" -view $v; done
