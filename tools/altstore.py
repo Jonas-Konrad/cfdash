@@ -17,6 +17,7 @@ print(json.dumps({
         "developerName": "Jonas Konrad",
         "subtitle": "Your iPhone on the CFMOTO display",
         "localizedDescription": "Map, navigation, music and ride data on the display of your CFMOTO, even when the iPhone is locked. "
+                                "Compare routes from the fastest to as twisty as possible, get a round trip suggested, import GPX tours and see a warning before tight bends. "
                                 "Independent open source project, not made or supported by CFMOTO.",
         "iconURL": f"{site}/img/icon.png",
         "tintColor": "#FF8A3C",

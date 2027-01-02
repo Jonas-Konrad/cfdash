@@ -60,17 +60,18 @@ figcaption b{display:block;color:var(--ink);font-size:18px}
 ol{margin:26px 0 0;padding:0;list-style:none;counter-reset:s;display:grid;gap:18px}
 li{counter-increment:s;padding-left:52px;position:relative}
 ol li::before{content:counter(s);position:absolute;left:0;top:-2px;width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:700;display:grid;place-items:center}
+.how{grid-template-columns:repeat(3,minmax(0,1fr));gap:28px clamp(24px,4vw,56px)}.how p{margin-top:6px;color:var(--soft)}
 ul{margin:20px 0 0;padding:0 0 0 20px}ul li{padding:0;margin-bottom:10px}
 pre{margin:14px 0 0;padding:16px;border-radius:12px;background:light-dark(#0b1024,#1b2344);color:#e8ecff;overflow-x:auto;font:14px/1.6 ui-monospace,Menlo,monospace}
 footer{font-size:15px}footer p{max-width:62em;margin-bottom:12px}
 @media(max-width:860px){.top,.split{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.phones{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:520px){.facts{grid-template-columns:minmax(0,1fr)}nav a[href="#europe"]{display:none}}
+@media(max-width:520px){.facts,.how{grid-template-columns:minmax(0,1fr)}nav a[href="#europe"],nav a[href="#how"]{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 <header class="band field"><div class="in">
-<nav><b><img src="img/icon.png" alt="" width="36" height="36">CFDash</b><a href="#app">The app</a><a href="#europe">Europe</a><a href="#build">Install</a><a href="https://github.com/Jonas-Konrad/cfdash">GitHub</a></nav>
+<nav><b><img src="img/icon.png" alt="" width="36" height="36">CFDash</b><a href="#app">The app</a><a href="#how">How it works</a><a href="#europe">Europe</a><a href="#build">Install</a><a href="https://github.com/Jonas-Konrad/cfdash">GitHub</a></nav>
 <div class="top">
 <div>
 <h1>Your iPhone on the CFMOTO display, even when it is locked</h1>
@@ -102,6 +103,16 @@ footer{font-size:15px}footer p{max-width:62em;margin-bottom:12px}
 </div>
 </div></section>
 
+<section class="band" id="how" style="padding-top:0"><div class="in">
+<h2>How it works</h2>
+<p class="lead">CFDash does not need to mirror your iPhone. It draws its own picture for the display, and that goes on while the iPhone is locked.</p>
+<ol class="how">
+<li><h3>Connect</h3><p>The display opens its own Wi-Fi and shows a QR code. You scan it once.</p></li>
+<li><h3>Plan</h3><p>Pick a destination or a round trip. CFDash estimates from the map how far each bend makes you lean and shows the share of bends of every route.</p></li>
+<li><h3>Ride</h3><p>Lock the iPhone and put it away. The picture goes to the bike as a video over its Wi-Fi, no cable needed.</p></li>
+</ol>
+</div></section>
+
 <section class="band field" id="europe"><div class="in split">
 <div>
 <h2>Follows the country you ride in</h2>
@@ -131,7 +142,7 @@ footer{font-size:15px}footer p{max-width:62em;margin-bottom:12px}
 <h2>Good to know</h2>
 <ul>
 <li><b>Tested on the 675SR-R.</b> Other CFMOTO models that connect with a QR code should work. If you try one, please report how it went.</li>
-<li>Handlebar buttons, lean angle, screen mirroring and long rides with a locked iPhone still need more testing on the road. So do the functions new in 0.8.0: route comparison, round trips, GPX tours and the bend warning.</li>
+<li>Handlebar buttons, lean angle, screen mirroring and long rides with a locked iPhone still need more testing on the road. So do the functions new in 0.8: route comparison, round trips, GPX tours and the bend warning.</li>
 <li>The finished app file is new. If something does not work with it, please report it.</li>
 <li>iPhone with iOS 17 or later. There is no Android version.</li>
 <li>The bike sends no engine data over this connection, so there is no rpm, fuel level or tyre pressure.</li>

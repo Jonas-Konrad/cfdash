@@ -41,7 +41,7 @@ struct HomePanel: View {
                 Image(systemName: "hourglass").font(.headline).foregroundStyle(.white).frame(width: 40, height: 40).background(.orange, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tr("CFDash has to be installed again soon")).font(.headline).foregroundStyle(Color.ink)
-                    Text(tr("The signature ends \(end.formatted(.dateTime.weekday(.wide).hour().minute().locale(Language.shared.locale))). After that the app does not open until it is installed again from the Mac. Your rides stay.")).font(.subheadline).foregroundStyle(.secondary)
+                    Text(tr("The signature ends \(end.formatted(.dateTime.weekday(.wide).hour().minute().locale(Language.shared.locale))). After that the app does not open until it is renewed or installed again from your computer. Your rides stay.")).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
         }

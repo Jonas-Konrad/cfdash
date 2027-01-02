@@ -419,7 +419,7 @@
 "Shows the bend on the map" = "Zeigt die Kurve auf der Karte";
 "The evaluation shows the number of bends and the lean angle left and right in every stored ride." = "Die Auswertung zeigt in jeder gespeicherten Fahrt die Anzahl der Kurven und die Schräglage links und rechts.";
 "The file could not be read." = "Die Datei konnte nicht gelesen werden.";
-"The signature ends %@. After that the app does not open until it is installed again from the Mac. Your rides stay." = "Die Signatur endet %@. Danach öffnet sich die App erst wieder, wenn sie vom Mac neu aufgespielt wurde. Deine Fahrten bleiben erhalten.";
+"The signature ends %@. After that the app does not open until it is renewed or installed again from your computer. Your rides stay." = "Die Signatur endet %@. Danach öffnet sich die App erst wieder, wenn sie vom Computer aus erneuert oder neu aufgespielt wurde. Deine Fahrten bleiben erhalten.";
 "This file contains no tour." = "Diese Datei enthält keine Tour.";
 "This file is not a backup from CFDash." = "Diese Datei ist keine Sicherung von CFDash.";
 "Tour" = "Tour";

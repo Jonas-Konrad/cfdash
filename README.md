@@ -4,9 +4,7 @@
 
 ![The map page on the display](docs/img/display-map-day.jpg)
 
-[Website with more pictures](https://jonas-konrad.github.io/cfdash/) · [Build it](#build-it) · [Contribute](CONTRIBUTING.md) · [Privacy](PRIVACY.md)
-
-CFDash draws the picture itself and sends it over the bike's own Wi-Fi, so there is no screen to keep unlocked and nothing to plug in.
+[Website with more pictures](https://jonas-konrad.github.io/cfdash/) · [Install it](#install-it) · [How it works](#how-it-works) · [What is new](CHANGELOG.md) · [Contribute](CONTRIBUTING.md) · [Privacy](PRIVACY.md)
 
 > CFDash is an independent hobby project. It is not made, endorsed or supported by CFMOTO, Carbit, Apple or Spotify. Use it at your own risk and set it up before you ride.
 
@@ -21,6 +19,15 @@ CFDash draws the picture itself and sends it over the bike's own Wi-Fi, so there
 - **Music:** cover, title and controls for Spotify (needs Spotify Premium and your own free client ID, the app explains how).
 - **Screen mirroring:** shows any other app on the display while the iPhone is unlocked.
 - **Starts by itself:** with a Shortcuts automation as soon as the iPhone joins the bike's Wi-Fi. It can start your speed camera app too and shows whether that app is still running.
+
+## How it works
+
+1. **Connect.** The display opens its own Wi-Fi and shows a QR code. You scan it once, after that the iPhone joins by itself.
+2. **Draw.** CFDash does not need to mirror the iPhone. It draws its own picture, made for the shape of the display, from your position, the route and the map. That is why it goes on while the iPhone is locked.
+3. **Send.** The picture goes to the bike as a video over its Wi-Fi, the same way the official app does it. Nothing is plugged in and nothing on the bike is changed.
+4. **Ride.** Routes, map and weather come over the mobile network. Without a network, CFDash keeps showing the route it has loaded and points back to it if you leave it.
+
+**How it finds the twisty road:** for every bend CFDash estimates from the map how far you would lean at the speed limit. The share of bends is the part of the route where that lean is worth it. Towns do not count, and roads ridden twice are taken off. “As twisty as possible” tries several detours and keeps the one with the most bends, so it can take about 20 seconds.
 
 | Round trip | Compare routes | Lean angle | Passport |
 |---|---|---|---|
@@ -46,7 +53,7 @@ Something is wrong in your country? Everything about signs and shields is in [`C
 | CFMOTO 675SR-R (display CFDL16, 800 × 386) | Tested on the real bike |
 | Other CFMOTO models that connect to the phone with a QR code (MotoPlay / EasyConnect) | Should work, not tested. Displays with another shape show the picture centred with black bars. |
 
-Still to be confirmed on the road, also on the 675SR-R: handlebar buttons, lean angle, screen mirroring and long rides with a locked iPhone. So far these ran in the simulator and at a standstill. The functions new in 0.8.0 (route comparison, round trips, GPX tours, the way back without a network and the bend warning) have only run in the simulator.
+Still to be confirmed on the road, also on the 675SR-R: handlebar buttons, lean angle, screen mirroring and long rides with a locked iPhone. So far these ran in the simulator and at a standstill. The functions new in 0.8 (route comparison, round trips, GPX tours, the way back without a network and the bend warning) have only run in the simulator.
 
 If you try another model, please [tell us](../../issues) whether it works. The iPhone needs iOS 17 or later.
 

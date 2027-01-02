@@ -30,10 +30,14 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v4
+        with: {path: code}
       - uses: actions/download-artifact@v4
         with: {name: package}
       - run: |
           v=v$(jq -r '.apps[0].versions[0].version' altstore.json)
           if gh release view "$v" > /dev/null 2>&1; then echo "$v is already released"; exit 0; fi
-          gh release create "$v" CFDash.ipa altstore.json --target "$GITHUB_SHA" --title "CFDash ${v#v}" --generate-notes \
-            --notes "Install \`CFDash.ipa\` with Sideloadly or AltStore, see the [guide](https://github.com/$GH_REPO#install-it)."
+          # Everything new since 0.8.0, because most riders do not install every version.
+          { echo "Install \`CFDash.ipa\` with Sideloadly or AltStore, see the [guide](https://github.com/$GH_REPO#install-it)."; echo
+            awk '/^## /{n=1} /^## 0\.7/{exit} n' code/CHANGELOG.md; } > notes.md
+          gh release create "$v" CFDash.ipa altstore.json --target "$GITHUB_SHA" --title "CFDash ${v#v}" --notes-file notes.md
