@@ -1,5 +1,9 @@
 # What is new
 
+## 0.8.4
+
+- **Steady map in the app:** while routes are being compared, the map stays where you moved it and the lines no longer disappear for a moment. Following your position ends as soon as you move or zoom the map.
+
 ## 0.8.3
 
 - **Smoother map:** roads, rivers, lakes and the route run in flowing curves instead of short straight pieces with corners.

@@ -40,7 +40,7 @@ struct RootView: View {
         }
         .onChange(of: nav.phase) { old, new in
             // A new route opens its view, and closing it returns.
-            if case .loading = old, new == .active, nav.onTour || shell.screen == .place || shell.screen == .search { shell.hits = []; shell.selected = nil; shell.show(.route, Shell.mid) }
+            if case .loading = old, new == .active, nav.onTour || shell.screen == .place || shell.screen == .search { shell.hits = []; shell.selected = nil; shell.show(.route, Shell.mid); shell.focus += 1 }
             if new == .idle, shell.screen == .route { shell.home() }
         }
         .task { await tests() }

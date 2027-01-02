@@ -43,6 +43,12 @@ struct AppleMap: UIViewRepresentable {
         tap.delegate = context.coordinator
         tap.cancelsTouchesInView = false
         m.addGestureRecognizer(tap)
+        for g in [UIPanGestureRecognizer(), UIPinchGestureRecognizer()] {
+            g.addTarget(context.coordinator, action: #selector(Coordinator.moved))
+            g.delegate = context.coordinator
+            g.cancelsTouchesInView = false
+            m.addGestureRecognizer(g)
+        }
         return m
     }
 
@@ -66,7 +72,13 @@ struct AppleMap: UIViewRepresentable {
         init(_ i: MKMapItem) { item = i }
     }
 
-    final class Line: MKPolyline { var index = 0 }
+    /// Recognises a route without comparing all its points.
+    struct RouteKey: Hashable {
+        let length: Double, duration: Double, points: Int
+        init(_ r: Route) { length = r.length; duration = r.duration; points = r.shape.count }
+    }
+
+    final class Line: MKPolyline { var key: RouteKey? }
     /// The part of the route already ridden.
     final class Done: MKPolyline {}
     final class Track: MKPolyline { var colors: [UIColor] = []; var stops: [CGFloat] = [] }
@@ -83,13 +95,17 @@ struct AppleMap: UIViewRepresentable {
     final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         var parent: AppleMap
         var focus = 0
-        private var shownRoutes: [Route] = []
-        private var shownChoice = -1
+        private var shownRoutes: [RouteKey] = []
+        private var shownChoice: RouteKey?
+        private var lines: [RouteKey: Line] = [:]
+        /// The map was moved by hand since it last showed everything. Then only a new request may move it again.
+        private var byHand = false
         private var lookup: Task<Void, Never>?
 
         private var shownStyle: MapLook?
         private var shownTrack: Date?
         private var shownDone = -1
+        private var done: [Done] = []
         private var dots: [Dot.Kind: Dot] = [:]
 
         init(_ p: AppleMap) { parent = p }
@@ -127,11 +143,20 @@ struct AppleMap: UIViewRepresentable {
             // Grey part behind the bike, renewed at most every 60 m.
             let step = l.map { Int($0.done / 60) } ?? -1
             guard step != shownDone, parent.routes.indices.contains(parent.chosen) else { return }
+            if step < shownDone { clearDone(m) }
             shownDone = step
-            m.removeOverlays(m.overlays.filter { $0 is Done })
-            guard let l, step > 0 else { return }
+            guard let l, step > 0 else { return clearDone(m) }
             let p = (parent.routes[parent.chosen].shape.prefix(l.segment + 1) + [l.coord]).map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
-            m.addOverlay(Done(coordinates: p, count: p.count), level: .aboveRoads)
+            let d = Done(coordinates: p, count: p.count)
+            m.addOverlay(d, level: .aboveRoads)
+            // The part before stays until the new one is drawn, otherwise the line would flicker.
+            done.append(d)
+            if done.count > 2 { m.removeOverlay(done.removeFirst()) }
+        }
+
+        private func clearDone(_ m: MKMapView) {
+            m.removeOverlays(done)
+            done = []
         }
 
         /// The blue dot sometimes appears after our own marker and must not show twice.
@@ -166,14 +191,23 @@ struct AppleMap: UIViewRepresentable {
             } else if parent.following, m.userTrackingMode == .none {
                 m.setUserTrackingMode(.follow, animated: true)
             } else if !parent.following, m.userTrackingMode != .none {
-                m.setUserTrackingMode(.none, animated: true)
+                m.setUserTrackingMode(.none, animated: false)
             }
         }
 
-        /// Moving the map by hand ends follow mode.
+        /// A finger on the map ends follow mode at once, otherwise the map would pull back to the position.
+        @objc func moved(_ g: UIGestureRecognizer) {
+            guard g.state == .began else { return }
+            byHand = true
+            if parent.following { parent.following = false }
+        }
+
+        /// Zooming with a double tap counts as moving by hand, too.
         func mapView(_ m: MKMapView, regionWillChangeAnimated: Bool) {
             let touched = m.subviews.first?.gestureRecognizers?.contains { $0.state == .began || $0.state == .ended } ?? false
-            if touched, parent.following { Task { parent.following = false } }
+            guard touched else { return }
+            byHand = true
+            if parent.following { Task { parent.following = false } }
         }
 
         func syncPins(_ m: MKMapView) {
@@ -192,20 +226,44 @@ struct AppleMap: UIViewRepresentable {
                let pin = m.annotations.first(where: { ($0 as? Pin)?.item == s }) { m.selectAnnotation(pin, animated: true) }
         }
 
+        /// Changes only what is different. Lines that stay are not touched, so they do not disappear for a moment.
         func syncRoutes(_ m: MKMapView) {
-            guard shownRoutes.map(\.length) != parent.routes.map(\.length) || shownChoice != parent.chosen else { return }
-            let fresh = shownRoutes.map(\.length) != parent.routes.map(\.length)
-            shownRoutes = parent.routes
-            shownChoice = parent.chosen
+            let keys = parent.routes.map(RouteKey.init), choice = keys.indices.contains(parent.chosen) ? keys[parent.chosen] : nil
+            guard keys != shownRoutes || choice != shownChoice else { return }
+            let old = Set(shownRoutes), new = Set(keys), before = shownChoice
+            shownRoutes = keys
+            shownChoice = choice
             shownDone = -1
-            m.removeOverlays(m.overlays.filter { !($0 is Track) })
-            for (i, r) in parent.routes.enumerated().sorted(by: { a, _ in a.offset != parent.chosen }) {
+            clearDone(m)
+            for k in old.subtracting(new) { if let l = lines.removeValue(forKey: k) { m.removeOverlay(l) } }
+            for (k, r) in zip(keys, parent.routes) where lines[k] == nil {
                 let p = r.shape.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
                 let l = Line(coordinates: p, count: p.count)
-                l.index = i
-                m.addOverlay(l, level: .aboveRoads)
+                l.key = k
+                lines[k] = l
+                m.insertOverlay(l, at: 0, level: .aboveRoads)
             }
-            if fresh, !parent.routes.isEmpty { fit(m) }
+            if before != choice {
+                for l in [before, choice].compactMap({ $0.flatMap { lines[$0] } }) {
+                    guard let r = m.renderer(for: l) as? MKPolylineRenderer else { continue }
+                    paint(r, l)
+                    r.setNeedsDisplay()
+                }
+            }
+            // The chosen route lies on top.
+            if let l = choice.flatMap({ lines[$0] }), let top = m.overlays(in: .aboveRoads).last(where: { $0 is Line }), top !== l { m.exchangeOverlay(top, with: l) }
+            guard new != old, !new.isEmpty else { return }
+            // Further results of a comparison and a recalculated route must not pull the map away from under the finger.
+            let more = !old.isEmpty && old.isSubset(of: new), again = !old.isEmpty && old.isDisjoint(with: new) && parent.live != nil
+            if !byHand || !(more || again) { fit(m) }
+        }
+
+        private func paint(_ r: MKPolylineRenderer, _ l: Line) {
+            let on = l.key == shownChoice
+            r.strokeColor = on ? .systemBlue : .systemGray
+            r.lineWidth = on ? 7 : 5
+            r.lineCap = .round; r.lineJoin = .round
+            r.alpha = on ? 1 : 0.65
         }
 
         func fit(_ m: MKMapView) {
@@ -220,6 +278,7 @@ struct AppleMap: UIViewRepresentable {
                 if r.width < least, r.height < least { r = r.insetBy(dx: (r.width - least) / 2, dy: (r.height - least) / 2) }
             }
             guard !r.isNull else { return }
+            byHand = false
             m.setVisibleMapRect(r, edgePadding: UIEdgeInsets(top: 90, left: 40, bottom: 40, right: 96), animated: true)
         }
 
@@ -236,11 +295,8 @@ struct AppleMap: UIViewRepresentable {
                 return r
             }
             guard let l = o as? Line else { return MKOverlayRenderer(overlay: o) }
-            let r = MKPolylineRenderer(polyline: l), on = l.index == parent.chosen
-            r.strokeColor = on ? .systemBlue : .systemGray
-            r.lineWidth = on ? 7 : 5
-            r.lineCap = .round; r.lineJoin = .round
-            r.alpha = on ? 1 : 0.65
+            let r = MKPolylineRenderer(polyline: l)
+            paint(r, l)
             return r
         }
 
@@ -319,12 +375,18 @@ struct AppleMap: UIViewRepresentable {
         /// Tapping a grey route selects it.
         @objc func tapped(_ g: UITapGestureRecognizer) {
             guard let m = g.view as? MKMapView, parent.routes.count > 1 else { return }
+            // Measured on the map, not on the screen: converting every point of long routes takes so long that the map stutters.
             let at = g.location(in: m)
-            var best = (CGFloat(24), -1)
+            func world(_ x: CGFloat) -> MKMapPoint { MKMapPoint(m.convert(CGPoint(x: at.x + x, y: at.y), toCoordinateFrom: m)) }
+            let t = world(0), side = world(24)
+            var best = (hypot(side.x - t.x, side.y - t.y), -1)
             for (i, r) in parent.routes.enumerated() where i != parent.chosen {
-                for c in r.shape {
-                    let p = m.convert(CLLocationCoordinate2D(latitude: c.lat, longitude: c.lon), toPointTo: m)
-                    let d = hypot(p.x - at.x, p.y - at.y)
+                guard let l = lines[RouteKey(r)], l.key != shownChoice, l.pointCount > 1 else { continue }
+                let p = l.points()
+                for j in 1..<l.pointCount {
+                    let a = p[j - 1], dx = p[j].x - a.x, dy = p[j].y - a.y, q = dx * dx + dy * dy
+                    let u = q > 0 ? min(1, max(0, ((t.x - a.x) * dx + (t.y - a.y) * dy) / q)) : 0
+                    let d = hypot(a.x + u * dx - t.x, a.y + u * dy - t.y)
                     if d < best.0 { best = (d, i) }
                 }
             }
