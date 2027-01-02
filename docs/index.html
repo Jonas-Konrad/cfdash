@@ -75,7 +75,7 @@ footer{font-size:15px}footer p{max-width:62em;margin-bottom:12px}
 <div>
 <h1>Your iPhone on the CFMOTO display, even when it is locked</h1>
 <p>CFDash shows map, navigation, music and ride data on the display of your bike. The iPhone stays in your pocket. Free and open source.</p>
-<div class="btns"><a class="btn" href="https://github.com/Jonas-Konrad/cfdash">Get the code</a><a class="btn line" href="#build">How to install</a></div>
+<div class="btns"><a class="btn" href="#build">Install CFDash</a><a class="btn line" href="https://github.com/Jonas-Konrad/cfdash">Source code</a></div>
 </div>
 <div>
 <div class="tft"><img id="shot" src="img/display-map-day.jpg" width="1600" height="768" alt="Map with route, next turn and speed limit on the display"></div>
@@ -113,26 +113,26 @@ footer{font-size:15px}footer p{max-width:62em;margin-bottom:12px}
 
 <section class="band" id="build"><div class="in split" style="align-items:start">
 <div>
-<h2>Install it with a Mac</h2>
-<p class="lead">CFDash is not in the App Store. A free Apple ID is enough, the app then has to be installed again every 7 days.</p>
+<h2>Install it from a PC or Mac</h2>
+<p class="lead">CFDash is not in the App Store. You need a computer, a cable and a free Apple ID.</p>
 <ol>
-<li>Install Xcode and <a href="https://github.com/yonaskolb/XcodeGen">XcodeGen</a>, then get the code.
-<pre>brew install xcodegen
-git clone https://github.com/Jonas-Konrad/cfdash.git
-cd cfdash</pre></li>
-<li>Create <code>Local.xcconfig</code> with your team ID and a bundle ID of your own.
-<pre>DEVELOPMENT_TEAM = ABCDE12345
-CFDASH_BUNDLE_ID = com.example.mydash</pre></li>
-<li>Run <code>xcodegen generate</code>, open the project and press Run with your iPhone connected.</li>
+<li>Install the free tool <a href="https://sideloadly.io">Sideloadly</a> on Windows or macOS.</li>
+<li>Download <a href="https://github.com/Jonas-Konrad/cfdash/releases/latest/download/CFDash.ipa">CFDash.ipa</a>, connect the iPhone and drag the file into Sideloadly. Enter your Apple ID, keep the app extensions and press Start.</li>
+<li>On the iPhone, trust your Apple ID under Settings, General, VPN &amp; Device Management. Then switch on Developer Mode under Privacy &amp; Security.</li>
 <li>Ignition on, open the QR page on the display, scan it once in CFDash.</li>
 </ol>
-<p style="margin-top:22px"><a href="https://github.com/Jonas-Konrad/cfdash#build-it">Full guide on GitHub</a></p>
+<h3 style="margin-top:28px">After 7 days</h3>
+<p>Apple limits apps from a free Apple ID to 7 days. Sideloadly can renew CFDash by itself while the computer is on and reaches the iPhone.</p>
+<h3 style="margin-top:22px">You use AltStore?</h3>
+<p><a href="https://altstore.io/source/github.com/Jonas-Konrad/cfdash/releases/latest/download/altstore.json">Add CFDash to AltStore Classic</a> and get new versions there.</p>
+<p style="margin-top:22px"><a href="https://github.com/Jonas-Konrad/cfdash#install-it">Full guide</a> or <a href="https://github.com/Jonas-Konrad/cfdash#build-it">build it yourself</a></p>
 </div>
 <div>
 <h2>Good to know</h2>
 <ul>
 <li><b>Tested on the 675SR-R.</b> Other CFMOTO models that connect with a QR code should work. If you try one, please report how it went.</li>
 <li>Handlebar buttons, lean angle, screen mirroring and long rides with a locked iPhone still need more testing on the road. So do the functions new in 0.8.0: route comparison, round trips, GPX tours and the bend warning.</li>
+<li>The finished app file is new. If something does not work with it, please report it.</li>
 <li>iPhone with iOS 17 or later. There is no Android version.</li>
 <li>The bike sends no engine data over this connection, so there is no rpm, fuel level or tyre pressure.</li>
 <li>Routes do not know live traffic.</li>

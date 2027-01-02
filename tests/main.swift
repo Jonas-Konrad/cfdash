@@ -16,6 +16,14 @@ let ride = (0...100).map { Geo.move(muc, meters: Double($0) * 500, bearing: 70) 
 check(safe.count == 2 && safe.allSatisfy { l in l.allSatisfy { Geo.distance($0, muc) > 1000 && Geo.distance($0, ride[100]) > 1000 } }, "start and end hidden")
 check(safe.first.map { $0.count > 85 } == true && Geo.discreet([[muc, Geo.move(muc, meters: 400, bearing: 0)]]).isEmpty, "the rest stays")
 
+// Shared storage after AltStore or Sideloadly have signed the app again
+let signed = Data([0x30, 0x82, 0xff, 0x00]) + Data("""
+<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Name</key><string>x</string><key>Entitlements</key><dict><key>com.apple.security.application-groups</key><array><string>group.other</string><string>group.net.cfdash.app.TEAM</string></array></dict></dict></plist>
+""".utf8) + Data([0xff, 0x00])
+check(Group.groups(inProfile: signed) == ["group.other", "group.net.cfdash.app.TEAM"], "groups of the profile")
+check(Group.groups(inProfile: Data([1, 2, 3])).isEmpty && Group.groups(inProfile: Data("<?xml".utf8)).isEmpty, "broken profile")
+check(Group.pick(["group.a", "group.net.cfdash.app.TEAM", "group.a"], own: "group.net.cfdash.app") == ["group.net.cfdash.app.TEAM", "group.a"], "own group first")
+
 // Links
 var r = stops("My route https://www.google.com/maps/dir/48.1,11.5/Augsburg/Ulm,+Deutschland/@48.3,10.7,9z/data=!3m1!4b1!4m14!4m13!1m1!4e1!1m5!1m1!1s0x479e:0x1!2m2!1d10.898!2d48.371!1m5!1m1!1s0x2:0x3!2m2!1d9.9934!2d48.4011!3e0?entry=ttu")
 check(r?.stops.count == 2 && near(r?.stops[0].coord, 48.371, 10.898) && near(r?.stops[1].coord, 48.4011, 9.9934) && r?.stops[1].name == "Ulm, Deutschland", "Google dir \(String(describing: r))")

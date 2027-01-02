@@ -292,7 +292,8 @@ struct TrackFit {
 struct CastButton: UIViewRepresentable {
     func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
         let v = RPSystemBroadcastPickerView(frame: CGRect(x: 0, y: 0, width: 56, height: 56))
-        v.preferredExtension = (Bundle.main.bundleIdentifier ?? "") + ".cast"
+        let cast = Bundle.main.builtInPlugInsURL.flatMap { Bundle(url: $0.appendingPathComponent("CFDashCast.appex")) }
+        v.preferredExtension = cast?.bundleIdentifier ?? (Bundle.main.bundleIdentifier ?? "") + ".cast"
         v.showsMicrophoneButton = false
         for case let b as UIButton in v.subviews {
             b.setImage(UIImage(systemName: "rectangle.on.rectangle.angled", withConfiguration: UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold))?.withTintColor(.onBrand, renderingMode: .alwaysOriginal), for: .normal)

@@ -50,9 +50,34 @@ Still to be confirmed on the road, also on the 675SR-R: handlebar buttons, lean 
 
 If you try another model, please [tell us](../../issues) whether it works. The iPhone needs iOS 17 or later.
 
+## Install it
+
+CFDash is not in the App Store. You install the finished app file with a free tool on a Windows PC or a Mac. A free Apple ID is enough.
+
+**With Sideloadly**
+
+1. Install [Sideloadly](https://sideloadly.io) on the computer.
+2. Download [CFDash.ipa](https://github.com/Jonas-Konrad/cfdash/releases/latest/download/CFDash.ipa).
+3. Connect the iPhone by cable, drag the file into Sideloadly, enter your Apple ID and press Start. Keep the app extensions, the share menu and screen mirroring need them.
+4. On the iPhone, trust your Apple ID under Settings, General, VPN & Device Management, and switch on Developer Mode under Settings, Privacy & Security.
+
+**With AltStore Classic**
+
+Install [AltStore Classic](https://faq.altstore.io/altstore-classic), then open this link on the iPhone: [Add CFDash to AltStore](https://altstore.io/source/github.com/Jonas-Konrad/cfdash/releases/latest/download/altstore.json). New versions then appear in AltStore. If the link does not open, add this address under Sources:
+
+```
+https://github.com/Jonas-Konrad/cfdash/releases/latest/download/altstore.json
+```
+
+**Good to know**
+
+- With a free Apple ID, Apple lets an app run for 7 days. Both tools can renew it by themselves while the computer is on and reaches the iPhone. Your rides and settings stay.
+- Sideloadly and AltStore are made by others and sign in with your Apple ID. You can use a second Apple ID for that.
+- The finished app file is new. If something does not work with it, please [tell us](../../issues).
+
 ## Build it
 
-CFDash is not in the App Store. You build it yourself with a Mac. A free Apple ID is enough, the app then has to be installed again every 7 days.
+Only if you want to change the code. You need a Mac.
 
 1. Install Xcode from the App Store, then `brew install xcodegen`.
 2. Download the code: `git clone https://github.com/Jonas-Konrad/cfdash.git && cd cfdash`

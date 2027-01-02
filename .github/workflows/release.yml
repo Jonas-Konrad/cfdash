@@ -1,0 +1,39 @@
+name: App file for AltStore and Sideloadly
+# A new version number in project.yml on main becomes a release with the finished app file.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [project.yml, App.entitlements, tools/package.sh, tools/altstore.py, .github/workflows/release.yml]
+  push:
+    branches: [main]
+    paths: [project.yml, tools/package.sh, tools/altstore.py, .github/workflows/release.yml]
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.event_name == 'pull_request' || github.repository == 'Jonas-Konrad/cfdash'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: tools/package.sh
+      - uses: actions/upload-artifact@v4
+        with: {name: package, path: build/package, if-no-files-found: error}
+  release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: package}
+      - run: |
+          v=v$(jq -r '.apps[0].versions[0].version' altstore.json)
+          if gh release view "$v" > /dev/null 2>&1; then echo "$v is already released"; exit 0; fi
+          gh release create "$v" CFDash.ipa altstore.json --target "$GITHUB_SHA" --title "CFDash ${v#v}" --generate-notes \
+            --notes "Install \`CFDash.ipa\` with Sideloadly or AltStore, see the [guide](https://github.com/$GH_REPO#install-it)."

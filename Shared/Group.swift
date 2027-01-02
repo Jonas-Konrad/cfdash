@@ -3,7 +3,29 @@ import Foundation
 
 /// Shared storage of the app, the share extension and the screen broadcast.
 enum Group {
-    static let id = Bundle.main.object(forInfoDictionaryKey: "CFDashGroup") as? String ?? ""
+    static let id: String = {
+        let own = Bundle.main.object(forInfoDictionaryKey: "CFDashGroup") as? String ?? ""
+        func works(_ g: String) -> Bool { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: g) != nil }
+        if works(own) { return own }
+        // AltStore, Sideloadly and similar tools sign the app again and rename the group.
+        let listed = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
+        let profile = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) }
+        return pick(listed + (profile.map(groups) ?? []), own: own).first(where: works) ?? own
+    }()
+
+    /// The groups of a provisioning profile, which is a signed container around a property list.
+    static func groups(inProfile data: Data) -> [String] {
+        guard let a = data.range(of: Data("<?xml".utf8)), let b = data.range(of: Data("</plist>".utf8), in: a.lowerBound..<data.endIndex),
+              let p = try? PropertyListSerialization.propertyList(from: data[a.lowerBound..<b.upperBound], format: nil) as? [String: Any] else { return [] }
+        return (p["Entitlements"] as? [String: Any])?["com.apple.security.application-groups"] as? [String] ?? []
+    }
+
+    /// App and extensions have to choose the same group, so renamed versions of our own come first and the order is fixed.
+    static func pick(_ all: [String], own: String) -> [String] {
+        let all = Set(all).sorted()
+        return all.filter { $0.contains(own) } + all.filter { !$0.contains(own) }
+    }
+
     static let store = UserDefaults(suiteName: id) ?? .standard
 
     enum Signal: String { case shared, castStarted, castEnded }
